@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
@@ -9,6 +9,7 @@ import {
   Cpu,
   Download,
   Layers,
+  MessageCircle,
   Minus,
   MonitorSmartphone,
   Music,
@@ -30,7 +31,9 @@ import {
   EXPLODED_LAYERS,
   INITIAL_TASKS,
   PIXEL_PETS,
+  SCREEN_IMAGE_PATHS,
   TRACKS,
+  WHATSAPP_DEFAULT_URL,
   WORLDS,
   type DeckAppId,
   type EnclosureId,
@@ -45,10 +48,14 @@ import {
   type WorldId,
 } from './types';
 import { piezo } from './audio/piezoAudio';
-import { NawahScene, type NawahSceneHandle } from './components/scene/NawahScene';
+import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion';
+import type { NawahSceneHandle } from './components/scene/NawahScene';
 import { Navbar } from './components/Navbar';
 import { RealGallerySection } from './components/RealGallerySection';
-import { PreOrderSection } from './components/PreOrderSection';
+import { FaqSection } from './components/FaqSection';
+import { InterestSection } from './components/InterestSection';
+
+const LazyNawahScene = lazy(() => import('./components/scene/NawahScene'));
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -62,7 +69,7 @@ interface FloatingBurst {
   color: string;
 }
 
-const SECTION_IDS = ['hero', 'worlds', 'features', 'architecture', 'how-it-works', 'preorder'];
+const SECTION_IDS = ['hero', 'worlds', 'features', 'architecture', 'how-it-works', 'faq', 'interest'];
 
 const SCREEN_TABS: { id: ScreenMode; label: string }[] = [
   { id: 'face', label: 'الرفيق والبومودورو' },
@@ -78,7 +85,27 @@ const SCREEN_TABS: { id: ScreenMode; label: string }[] = [
   { id: 'splash', label: 'الإقلاع' },
 ];
 
+const SceneFallback: React.FC<{ imageSrc: string; label: string }> = ({ imageSrc, label }) => (
+  <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-[#070A10] p-6 text-center">
+    <div className="w-full max-w-[340px] overflow-hidden rounded-2xl border-2 border-[#D6A24C]/65 bg-[#0C1018] p-2 shadow-2xl">
+      <img
+        src={imageSrc}
+        alt={label}
+        width={960}
+        height={720}
+        className="aspect-[4/3] w-full rounded-xl object-cover"
+        style={{ imageRendering: 'pixelated' }}
+      />
+    </div>
+    <p className="text-sm font-semibold text-[#94A3B8]">{label}</p>
+  </div>
+);
+
 export function App() {
+  const reducedMotion = usePrefersReducedMotion();
+  const [isClient, setIsClient] = useState(false);
+  const [architectureVisible, setArchitectureVisible] = useState(false);
+
   const [enclosureId, setEnclosureId] = useState<EnclosureId>('obsidian');
   const [worldId, setWorldId] = useState<WorldId>('arabic');
   const [pixelPet, setPixelPet] = useState<PixelPetId>('fox');
@@ -139,6 +166,10 @@ export function App() {
   const toastTimerRef = useRef<number | null>(null);
   const loveResetTimerRef = useRef<number | null>(null);
 
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
   const currentEnclosure = useMemo(
     () => ENCLOSURES.find((e) => e.id === enclosureId)!,
     [enclosureId],
@@ -148,7 +179,6 @@ export function App() {
     [worldId],
   );
 
-  // STRICT ISOLATION: red angry state ONLY in 'face' mode
   const isFaceAngry = screenMode === 'face' && mood === 'angry';
   const isFaceLove = screenMode === 'face' && mood === 'love';
   const ambientColor = isFaceAngry ? '#EF4444' : currentWorld.ambientHex;
@@ -195,8 +225,25 @@ export function App() {
     [clearMoodTimers],
   );
 
+  // Defer second 3D scene until approaching viewport
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined' || !explodedSectionRef.current) return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setArchitectureVisible(true);
+          obs.disconnect();
+        }
+      },
+      { rootMargin: '260px 0px' },
+    );
+    obs.observe(explodedSectionRef.current);
+    return () => obs.disconnect();
+  }, []);
+
   // Active Scroll Spy
   useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries
@@ -234,8 +281,9 @@ export function App() {
     return () => window.clearInterval(id);
   }, []);
 
-  // GSAP ScrollTrigger for Exploded View + bento cards
+  // GSAP ScrollTrigger respecting prefers-reduced-motion
   useEffect(() => {
+    if (reducedMotion) return;
     const ctx = gsap.context(() => {
       if (explodedSectionRef.current) {
         ScrollTrigger.create({
@@ -266,25 +314,29 @@ export function App() {
       }
     });
     return () => ctx.revert();
-  }, []);
+  }, [reducedMotion]);
 
-  const spawnBursts = useCallback((symbol: string, color: string, count = 5) => {
-    const now = Date.now();
-    const items: FloatingBurst[] = Array.from({ length: count }).map((_, i) => ({
-      id: now + i + Math.random(),
-      symbol,
-      x: 42 + Math.random() * 16,
-      y: 34 + Math.random() * 12,
-      tx: (Math.random() - 0.5) * 60,
-      tx2: (Math.random() - 0.5) * 140,
-      color,
-    }));
-    setBursts((prev) => [...prev.slice(-12), ...items]);
-    window.setTimeout(() => {
-      const ids = new Set(items.map((it) => it.id));
-      setBursts((prev) => prev.filter((b) => !ids.has(b.id)));
-    }, 1500);
-  }, []);
+  const spawnBursts = useCallback(
+    (symbol: string, color: string, count = 5) => {
+      if (reducedMotion) return;
+      const now = Date.now();
+      const items: FloatingBurst[] = Array.from({ length: count }).map((_, i) => ({
+        id: now + i + Math.random(),
+        symbol,
+        x: 42 + Math.random() * 16,
+        y: 34 + Math.random() * 12,
+        tx: (Math.random() - 0.5) * 60,
+        tx2: (Math.random() - 0.5) * 140,
+        color,
+      }));
+      setBursts((prev) => [...prev.slice(-12), ...items]);
+      window.setTimeout(() => {
+        const ids = new Set(items.map((it) => it.id));
+        setBursts((prev) => prev.filter((b) => !ids.has(b.id)));
+      }, 1500);
+    },
+    [reducedMotion],
+  );
 
   const triggerFacePoke = useCallback(() => {
     setPokeTrigger((c) => c + 1);
@@ -363,7 +415,16 @@ export function App() {
     piezo.playTick();
   }, []);
 
-  // Exact UV raycast click dispatcher mapped to real firmware PNG coordinates (640x480)
+  const scrollToId = useCallback(
+    (sectionId: string) => {
+      document.getElementById(sectionId)?.scrollIntoView({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    },
+    [reducedMotion],
+  );
+
   const handleScreenTap = useCallback(
     (cx: number, cy: number) => {
       if (screenMode === 'face') {
@@ -380,7 +441,7 @@ export function App() {
             setPomo({ running: false, secondsLeft: 25 * 60, totalSeconds: 25 * 60, phase: 'focus' });
             piezo.playTick();
           } else if (idx === 2) {
-            document.getElementById('real-gallery')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            scrollToId('real-gallery');
             piezo.playTick();
           } else if (idx === 3) {
             switchScreenMode('tasks');
@@ -392,7 +453,6 @@ export function App() {
       }
 
       if (screenMode === 'deck') {
-        // Real PNG arrows at x <= 64 and x >= 576
         if (cx <= 64) {
           setDeckPage((p) => (p === 0 ? 1 : 0));
           showToast(`تم التبديل للصفحة ${deckPage === 0 ? '2/2' : '1/2'}`);
@@ -414,12 +474,10 @@ export function App() {
       }
 
       if (screenMode === 'tasks') {
-        // Back pill top-left -> hub
         if (cy < 78 && cx < 140) {
           switchScreenMode('hub');
           return;
         }
-        // 4 real PNG task rows at y = 120, 204, 288, 372
         if (cy >= 120 && cy <= 448) {
           const rowIdx = Math.floor((cy - 120) / 84);
           const task = tasks[rowIdx];
@@ -477,7 +535,6 @@ export function App() {
         return;
       }
 
-      // Clicking non-face screens (hub/adhan/pc/weather/calendar/habits/splash) simply flashes clean info or goes back to hub — NEVER anger/hearts!
       if (screenMode === 'hub') {
         if (cy >= 120 && cy < 270) {
           switchScreenMode(cx < 320 ? 'face' : 'deck');
@@ -486,7 +543,7 @@ export function App() {
         }
       }
     },
-    [deckPage, handleCycleTrack, handleDeckPress, handleToggleTask, screenMode, showToast, switchScreenMode, tasks, triggerFacePoke],
+    [deckPage, handleCycleTrack, handleDeckPress, handleToggleTask, screenMode, scrollToId, showToast, switchScreenMode, tasks, triggerFacePoke],
   );
 
   const handleFeed = () => {
@@ -518,9 +575,7 @@ export function App() {
     setBursts([]);
     setScreenMode('face');
     piezo.playSwitchWorld();
-    if (scrollToHero) {
-      document.getElementById('hero')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    if (scrollToHero) scrollToId('hero');
   };
 
   const handleTryScreenOn3D = (item: RealScreenItem) => {
@@ -531,12 +586,8 @@ export function App() {
     if (item.targetWorld) setWorldId(item.targetWorld);
     if (item.targetPet) setPixelPet(item.targetPet);
     setScreenMode(item.targetMode);
-    if (item.id === 'scr-03') {
-      setMood('angry');
-    } else {
-      setMood('happy');
-    }
-    document.getElementById('hero')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setMood(item.id === 'scr-03' ? 'angry' : 'happy');
+    scrollToId('hero');
   };
 
   const handleToggleMute = () => {
@@ -546,11 +597,7 @@ export function App() {
     if (!next) piezo.playTick();
   };
 
-  const handleNavigate = (sectionId: string) => {
-    document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
-  const effectiveExplode = manualExplode ?? explodedAmount;
+  const effectiveExplode = manualExplode ?? (reducedMotion ? 0.85 : explodedAmount);
 
   return (
     <div className="surface-grain relative min-h-screen overflow-x-hidden bg-[#070A10] text-[#F5F2EA]">
@@ -571,7 +618,7 @@ export function App() {
       <Navbar
         muted={muted}
         onToggleMute={handleToggleMute}
-        onNavigate={handleNavigate}
+        onNavigate={scrollToId}
         activeSection={activeSection}
         world={worldId}
         mood={mood}
@@ -580,41 +627,75 @@ export function App() {
 
       <main className="relative z-10">
         {/* ================================================================ */}
-        {/* SECTION 1: HERO + INTERACTIVE 3D STUDIO                          */}
+        {/* SECTION 1: HERO + LAZY 3D VISUALIZATION                          */}
         {/* ================================================================ */}
         <section id="hero" className="scroll-section mx-auto max-w-6xl px-4 pb-12 pt-24 sm:px-6 sm:pt-28 lg:pb-16">
           <div className="mb-5 flex flex-col items-center text-center sm:mb-7">
             <h1 className="max-w-4xl text-4xl font-black leading-[1.15] tracking-tight text-[#F5F2EA] sm:text-5xl lg:text-6xl">
               نواة · رفيقي <span className="font-mono-spec text-[#F0C77B]">V1.1</span>
             </h1>
-            <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-[#94A3B8] sm:text-lg">
-              رفيق مكتبك الذكي بتصميم صناعي فاخر — شاشة لمس{' '}
-              <span className="font-mono-spec text-[#F5F2EA]">2.8&quot;</span> حقيقية من فيرموير{' '}
-              <span className="font-mono-spec text-[#F0C77B]">V1.1</span>، أربعة عوالم تفاعلية، ستريم ديك ذكي، ومواقيت الصلاة عبر كابل{' '}
+
+            {/* Clear upfront status & Windows requirement near title */}
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm font-bold">
+              <span className="rounded-full border border-[#D6A24C]/40 bg-[#D6A24C]/12 px-3.5 py-1 text-[#F0C77B]">
+                قيد التطوير
+              </span>
+              <span className="rounded-full border border-white/15 bg-white/6 px-3.5 py-1 text-[#E2E8F0]">
+                يتطلب ويندوز
+              </span>
+            </div>
+
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#CBD5E1] sm:text-base">
+              رفيق مكتبك الذكي بشاشة لمس <span className="font-mono-spec text-[#F5F2EA]">2.8&quot;</span>،
+              أربعة عوالم تفاعلية، ستريم ديك، ومواقيت الصلاة عبر كابل{' '}
               <span className="font-mono-spec text-[#F5F2EA]">USB-C</span> واحد.
+              المجسم أدناه تصوّر ثلاثي الأبعاد للمنتج قيد التطوير — التسجيل مجاني دون دفع أو التزام.
             </p>
+
+            {/* Primary Hero CTAs: Interest Check + Visible WhatsApp */}
+            <div className="mt-5 flex w-full flex-col items-center justify-center gap-2.5 sm:w-auto sm:flex-row">
+              <button
+                type="button"
+                onClick={() => scrollToId('interest')}
+                className="brass-button min-h-[48px] w-full rounded-xl px-7 py-3 text-base sm:w-auto"
+              >
+                سجّل اهتمامك (مجاني)
+              </button>
+              <a
+                href={WHATSAPP_DEFAULT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[#22C55E]/45 bg-[#22C55E]/15 px-6 py-3 text-sm font-extrabold text-[#86EFAC] transition hover:bg-[#22C55E] hover:text-[#052E16] sm:w-auto sm:text-base"
+              >
+                <MessageCircle className="h-5 w-5" />
+                <span>تواصل عبر واتساب</span>
+              </a>
+            </div>
           </div>
 
           {/* 3D Interactive Studio Viewport */}
           <div className="glass-panel relative overflow-hidden rounded-[24px] border border-white/10 sm:rounded-[28px]">
-            <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-end gap-1.5 px-3 py-2.5 sm:px-5 sm:py-3">
-              <div className="pointer-events-auto flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/8 bg-[#090D16]/70 px-3 py-2 sm:px-5 sm:py-2.5">
+              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-bold text-[#CBD5E1] sm:text-sm">
+                تصوّر ثلاثي الأبعاد
+              </span>
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
                     setEnvironmentMode((prev) => (prev === 'desk' ? 'studio' : 'desk'));
                     piezo.playTick();
                   }}
-                  className="glass-pill flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-bold text-[#E2E8F0] transition hover:border-[#D6A24C]/55 sm:px-3 sm:text-xs"
+                  className="glass-pill flex min-h-[44px] items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold text-[#E2E8F0] transition hover:border-[#D6A24C]/55 sm:text-sm"
                 >
                   {environmentMode === 'desk' ? (
                     <>
-                      <Ruler className="h-3.5 w-3.5 text-[#F0C77B]" />
+                      <Ruler className="h-4 w-4 text-[#F0C77B]" />
                       <span>استوديو القياسات</span>
                     </>
                   ) : (
                     <>
-                      <Layers className="h-3.5 w-3.5 text-[#14B8A6]" />
+                      <Layers className="h-4 w-4 text-[#14B8A6]" />
                       <span>بيئة المكتب</span>
                     </>
                   )}
@@ -626,13 +707,13 @@ export function App() {
                       setShowPhoneComparison((prev) => !prev);
                       piezo.playTick();
                     }}
-                    className={`glass-pill flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-bold transition sm:px-3 sm:text-xs ${
+                    className={`glass-pill flex min-h-[44px] items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition sm:text-sm ${
                       showPhoneComparison
                         ? 'border-[#F0C77B]/70 bg-[#D6A24C]/20 text-[#F0C77B]'
                         : 'text-[#E2E8F0] hover:border-white/30'
                     }`}
                   >
-                    <MonitorSmartphone className="h-3.5 w-3.5" />
+                    <MonitorSmartphone className="h-4 w-4" />
                     <span className="hidden sm:inline">مقارنة بهاتف 6.1&quot;</span>
                   </button>
                 )}
@@ -640,36 +721,53 @@ export function App() {
             </div>
 
             <div className="relative h-[360px] w-full sm:h-[490px] lg:h-[550px]">
-              <NawahScene
-                ref={heroSceneRef}
-                enclosure={currentEnclosure}
-                world={worldId}
-                pixelPet={pixelPet}
-                screenMode={screenMode}
-                environmentMode={environmentMode}
-                showPhoneComparison={showPhoneComparison}
-                mood={mood}
-                xp={xp}
-                level={level}
-                deckApp={deckApp}
-                deckPage={deckPage}
-                deckFlashIndex={deckFlashIndex}
-                tasks={tasks}
-                media={media}
-                pomo={pomo}
-                ledColor={ledColor}
-                explodedAmount={0}
-                activeLayerId={null}
-                pokeTrigger={pokeTrigger}
-                feedTimestamp={feedTimestamp}
-                bubbleText={bubbleText}
-                toastText={toastText}
-                onScreenTap={handleScreenTap}
-                onZoomChange={setZoomPct}
-                cameraPreset={environmentMode === 'studio' ? 'studio' : 'hero'}
-              />
+              {isClient ? (
+                <Suspense
+                  fallback={
+                    <SceneFallback
+                      imageSrc={currentWorld.previewImage}
+                      label="جارٍ تحميل التصوّر ثلاثي الأبعاد..."
+                    />
+                  }
+                >
+                  <LazyNawahScene
+                    ref={heroSceneRef}
+                    enclosure={currentEnclosure}
+                    world={worldId}
+                    pixelPet={pixelPet}
+                    screenMode={screenMode}
+                    environmentMode={environmentMode}
+                    showPhoneComparison={showPhoneComparison}
+                    mood={mood}
+                    xp={xp}
+                    level={level}
+                    deckApp={deckApp}
+                    deckPage={deckPage}
+                    deckFlashIndex={deckFlashIndex}
+                    tasks={tasks}
+                    media={media}
+                    pomo={pomo}
+                    ledColor={ledColor}
+                    explodedAmount={0}
+                    activeLayerId={null}
+                    pokeTrigger={pokeTrigger}
+                    feedTimestamp={feedTimestamp}
+                    bubbleText={bubbleText}
+                    toastText={toastText}
+                    reducedMotion={reducedMotion}
+                    onScreenTap={handleScreenTap}
+                    onZoomChange={setZoomPct}
+                    cameraPreset={environmentMode === 'studio' ? 'studio' : 'hero'}
+                  />
+                </Suspense>
+              ) : (
+                <SceneFallback
+                  imageSrc={SCREEN_IMAGE_PATHS.arabicHappy}
+                  label="نواة · رفيقي V1.1 — تصوّر ثلاثي الأبعاد"
+                />
+              )}
 
-              {screenMode === 'face' && (
+              {screenMode === 'face' && !reducedMotion && (
                 <div className="pointer-events-none absolute inset-0 overflow-hidden">
                   {bursts.map((b) => (
                     <span
@@ -692,9 +790,9 @@ export function App() {
               )}
             </div>
 
-            {/* Bottom Zoom Controls & Context-Aware Hint HUD */}
+            {/* Bottom Zoom Controls (44px+ touch targets) */}
             <div className="pointer-events-none absolute inset-x-0 bottom-2.5 z-20 flex items-center justify-between px-3 sm:bottom-3 sm:px-5">
-              <div className="glass-pill hidden items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#CBD5E1] sm:flex">
+              <div className="glass-pill hidden items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-[#CBD5E1] sm:flex">
                 {screenMode === 'face' ? (
                   <span>انقر على وجه رفيقي للتفاعل ({Math.min(pokeCombo, 6)}/6) · أو على الأزرار السفلية</span>
                 ) : screenMode === 'tasks' ? (
@@ -704,46 +802,45 @@ export function App() {
                 ) : screenMode === 'media' ? (
                   <span>انقر على أزرار الصوت والتشغيل أو زر كتم مباشرة فوق الشاشة</span>
                 ) : (
-                  <span>شاشة أصلية مباشرة من فيرموير نواة · رفيقي V1.1</span>
+                  <span>معاينة شاشة من فيرموير نواة · رفيقي V1.1</span>
                 )}
               </div>
 
-              <div className="glass-pill pointer-events-auto mr-auto flex items-center gap-1 rounded-full p-1">
+              <div className="glass-pill pointer-events-auto mr-auto flex items-center gap-0.5 rounded-full p-1">
                 <button
                   type="button"
                   onClick={() => heroSceneRef.current?.zoomOut()}
                   aria-label="تصغير"
-                  className="flex h-7 w-7 items-center justify-center rounded-full text-[#E2E8F0] transition hover:bg-white/10"
+                  className="flex h-11 w-11 items-center justify-center rounded-full text-[#E2E8F0] transition hover:bg-white/10"
                 >
-                  <Minus className="h-3.5 w-3.5" />
+                  <Minus className="h-4 w-4" />
                 </button>
-                <span className="font-mono-spec min-w-[40px] text-center text-[11px] font-bold text-[#F0C77B]">
+                <span className="font-mono-spec min-w-[44px] text-center text-xs font-bold text-[#F0C77B]">
                   {zoomPct}%
                 </span>
                 <button
                   type="button"
                   onClick={() => heroSceneRef.current?.zoomIn()}
                   aria-label="تكبير"
-                  className="flex h-7 w-7 items-center justify-center rounded-full text-[#E2E8F0] transition hover:bg-white/10"
+                  className="flex h-11 w-11 items-center justify-center rounded-full text-[#E2E8F0] transition hover:bg-white/10"
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
                   onClick={() => heroSceneRef.current?.resetView()}
                   aria-label="إعادة ضبط زاوية العرض"
-                  className="flex h-7 w-7 items-center justify-center rounded-full text-[#94A3B8] transition hover:bg-white/10 hover:text-[#F5F2EA]"
+                  className="flex h-11 w-11 items-center justify-center rounded-full text-[#CBD5E1] transition hover:bg-white/10 hover:text-[#F5F2EA]"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
+                  <RotateCcw className="h-4 w-4" />
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Compact Glassmorphic Studio Control Dock */}
+          {/* Studio Control Dock */}
           <div className="glass-panel mt-3.5 rounded-3xl p-3.5 sm:mt-4 sm:p-5">
-            {/* Scrollable row of ALL real firmware screens */}
-            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1.5 sm:flex-wrap sm:pb-0">
+            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1.5 sm:flex-wrap sm:pb-0">
               {SCREEN_TABS.map((tab) => {
                 const active = screenMode === tab.id;
                 return (
@@ -751,7 +848,7 @@ export function App() {
                     key={tab.id}
                     type="button"
                     onClick={() => switchScreenMode(tab.id)}
-                    className={`shrink-0 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                    className={`min-h-[44px] shrink-0 rounded-xl px-3.5 py-2 text-sm font-bold transition ${
                       active
                         ? 'bg-[#D6A24C] text-[#090C12] shadow-md shadow-[#D6A24C]/25'
                         : 'bg-white/5 text-[#CBD5E1] hover:bg-white/10'
@@ -763,9 +860,8 @@ export function App() {
               })}
             </div>
 
-            {/* Enclosure Finish + Feed Button */}
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/8 pt-3">
-              <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/4 px-2 py-1">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-white/8 pt-3">
+              <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/4 p-1">
                 {ENCLOSURES.map((enc) => {
                   const active = enc.id === enclosureId;
                   return (
@@ -777,12 +873,12 @@ export function App() {
                         piezo.playTick();
                       }}
                       title={`${enc.nameAr} — ${enc.subtitleAr}`}
-                      className={`flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-bold transition ${
-                        active ? 'bg-white/12 text-[#F5F2EA]' : 'text-[#94A3B8] hover:text-[#F5F2EA]'
+                      className={`flex min-h-[44px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition sm:text-sm ${
+                        active ? 'bg-white/12 text-[#F5F2EA]' : 'text-[#CBD5E1] hover:text-[#F5F2EA]'
                       }`}
                     >
                       <span
-                        className="h-3.5 w-3.5 rounded-full border-2"
+                        className="h-4 w-4 rounded-full border-2"
                         style={{ backgroundColor: enc.swatchBody, borderColor: enc.swatchBezel }}
                       />
                       <span className="hidden sm:inline">{enc.nameAr}</span>
@@ -794,20 +890,19 @@ export function App() {
               <button
                 type="button"
                 onClick={handleFeed}
-                className="flex items-center gap-1.5 rounded-xl border border-[#14B8A6]/45 bg-[#14B8A6]/15 px-3 py-2 text-xs font-extrabold text-[#5EEAD4] transition hover:bg-[#14B8A6]/25"
+                className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[#14B8A6]/45 bg-[#14B8A6]/15 px-4 py-2 text-sm font-extrabold text-[#5EEAD4] transition hover:bg-[#14B8A6]/25"
               >
-                <Utensils className="h-3.5 w-3.5" />
+                <Utensils className="h-4 w-4" />
                 <span>إطعام رفيقي {currentWorld.snackEmoji}</span>
               </button>
             </div>
 
-            {/* Contextual Sub-Controls */}
             {(screenMode === 'face' || screenMode === 'deck' || screenMode === 'tasks' || screenMode === 'media') && (
               <div className="mt-3 border-t border-white/8 pt-3">
                 {screenMode === 'face' && (
                   <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
-                    <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 md:flex-wrap md:pb-0">
-                      <span className="shrink-0 text-xs font-bold text-[#94A3B8]">العالم:</span>
+                    <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 md:flex-wrap md:pb-0">
+                      <span className="shrink-0 text-sm font-bold text-[#94A3B8]">العالم:</span>
                       {WORLDS.map((w) => {
                         const active = w.id === worldId;
                         return (
@@ -815,10 +910,10 @@ export function App() {
                             key={w.id}
                             type="button"
                             onClick={() => handleSelectWorld(w.id)}
-                            className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+                            className={`flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-bold transition ${
                               active
                                 ? 'border-[#F0C77B]/70 bg-white/12 text-[#F5F2EA]'
-                                : 'border-white/8 bg-white/4 text-[#94A3B8] hover:border-white/20'
+                                : 'border-white/8 bg-white/4 text-[#CBD5E1] hover:border-white/20'
                             }`}
                           >
                             <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: w.ambientHex }} />
@@ -839,10 +934,10 @@ export function App() {
                                 setPixelPet(pet.id);
                                 piezo.playTick();
                               }}
-                              className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                              className={`min-h-[44px] rounded-lg px-3 py-1.5 text-sm font-bold transition ${
                                 pixelPet === pet.id
                                   ? 'bg-[#F97316]/25 text-[#FDBA74]'
-                                  : 'text-[#94A3B8] hover:text-[#F5F2EA]'
+                                  : 'text-[#CBD5E1] hover:text-[#F5F2EA]'
                               }`}
                             >
                               {pet.emoji} {pet.nameAr}
@@ -857,9 +952,9 @@ export function App() {
                           setPomo((prev) => ({ ...prev, running: !prev.running }));
                           piezo.playTick();
                         }}
-                        className="flex items-center gap-1.5 rounded-xl border border-white/12 bg-white/6 px-3 py-1.5 text-xs font-bold text-[#F5F2EA] hover:border-[#D6A24C]/50"
+                        className="flex min-h-[44px] items-center gap-2 rounded-xl border border-white/12 bg-white/6 px-4 py-1.5 text-sm font-bold text-[#F5F2EA] hover:border-[#D6A24C]/50"
                       >
-                        {pomo.running ? <Pause className="h-3.5 w-3.5 text-[#F0C77B]" /> : <Play className="h-3.5 w-3.5 text-[#14B8A6]" />}
+                        {pomo.running ? <Pause className="h-4 w-4 text-[#F0C77B]" /> : <Play className="h-4 w-4 text-[#14B8A6]" />}
                         <span>{pomo.running ? 'إيقاف المؤقت' : 'تشغيل البومودورو'}</span>
                       </button>
                     </div>
@@ -867,29 +962,27 @@ export function App() {
                 )}
 
                 {screenMode === 'deck' && (
-                  <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+                  <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeckPage((p) => (p === 0 ? 1 : 0));
+                        piezo.playTick();
+                      }}
+                      className="min-h-[44px] shrink-0 rounded-xl border border-[#D6A24C]/40 bg-[#D6A24C]/12 px-3.5 py-2 text-sm font-bold text-[#F0C77B]"
+                    >
+                      صفحة {deckPage + 1}/2
+                    </button>
+                    {DECK_KEY_LABELS.map((btn, idx) => (
                       <button
+                        key={btn.shortcut}
                         type="button"
-                        onClick={() => {
-                          setDeckPage((p) => (p === 0 ? 1 : 0));
-                          piezo.playTick();
-                        }}
-                        className="shrink-0 rounded-xl border border-[#D6A24C]/40 bg-[#D6A24C]/12 px-3 py-1.5 text-xs font-bold text-[#F0C77B]"
+                        onClick={() => handleDeckPress(idx)}
+                        className="min-h-[44px] shrink-0 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm font-bold text-[#E2E8F0] transition hover:border-[#F0C77B]/60"
                       >
-                        صفحة {deckPage + 1}/2
+                        {btn.label}
                       </button>
-                      {DECK_KEY_LABELS.map((btn, idx) => (
-                        <button
-                          key={btn.shortcut}
-                          type="button"
-                          onClick={() => handleDeckPress(idx)}
-                          className="shrink-0 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-bold text-[#E2E8F0] transition hover:border-[#F0C77B]/60"
-                        >
-                          {btn.label}
-                        </button>
-                      ))}
-                    </div>
+                    ))}
                   </div>
                 )}
 
@@ -900,7 +993,7 @@ export function App() {
                         key={task.id}
                         type="button"
                         onClick={() => handleToggleTask(task.id)}
-                        className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-right text-xs font-bold transition ${
+                        className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3 py-2 text-right text-sm font-bold transition ${
                           task.done
                             ? 'border-[#14B8A6]/45 bg-[#14B8A6]/12 text-[#5EEAD4] line-through'
                             : 'border-white/10 bg-white/4 text-[#F5F2EA] hover:border-white/25'
@@ -919,7 +1012,7 @@ export function App() {
                   <div className="flex flex-wrap items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2">
                       <Music className="h-4 w-4 shrink-0 text-[#F0C77B]" />
-                      <span className="text-xs font-bold text-[#F5F2EA] sm:text-sm">{media.title}</span>
+                      <span className="text-sm font-bold text-[#F5F2EA]">{media.title}</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
@@ -928,16 +1021,18 @@ export function App() {
                           setMedia((m) => ({ ...m, volume: Math.max(0, m.volume - 10), muted: false }));
                           piezo.playTick();
                         }}
-                        className="rounded-lg border border-white/10 bg-white/6 px-2.5 py-1.5 text-xs font-bold"
+                        aria-label="خفض الصوت"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-white/6"
                       >
-                        <Minus className="h-3.5 w-3.5" />
+                        <Minus className="h-4 w-4" />
                       </button>
                       <button
                         type="button"
                         onClick={() => handleCycleTrack(-1)}
-                        className="rounded-lg border border-white/10 bg-white/6 px-2.5 py-1.5 text-xs font-bold"
+                        aria-label="المقطع السابق"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-white/6"
                       >
-                        <SkipForward className="h-3.5 w-3.5" />
+                        <SkipForward className="h-4 w-4" />
                       </button>
                       <button
                         type="button"
@@ -945,16 +1040,18 @@ export function App() {
                           setMedia((m) => ({ ...m, playing: !m.playing }));
                           piezo.playTick();
                         }}
-                        className="rounded-lg bg-[#D6A24C] px-3.5 py-1.5 text-xs font-bold text-[#090C12]"
+                        aria-label={media.playing ? 'إيقاف مؤقت' : 'تشغيل'}
+                        className="flex h-11 min-w-[56px] items-center justify-center rounded-lg bg-[#D6A24C] px-4 text-[#090C12]"
                       >
-                        {media.playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                        {media.playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleCycleTrack(1)}
-                        className="rounded-lg border border-white/10 bg-white/6 px-2.5 py-1.5 text-xs font-bold"
+                        aria-label="المقطع التالي"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-white/6"
                       >
-                        <SkipBack className="h-3.5 w-3.5" />
+                        <SkipBack className="h-4 w-4" />
                       </button>
                       <button
                         type="button"
@@ -962,9 +1059,10 @@ export function App() {
                           setMedia((m) => ({ ...m, volume: Math.min(100, m.volume + 10), muted: false }));
                           piezo.playTick();
                         }}
-                        className="rounded-lg border border-white/10 bg-white/6 px-2.5 py-1.5 text-xs font-bold"
+                        aria-label="رفع الصوت"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-white/6"
                       >
-                        <Plus className="h-3.5 w-3.5" />
+                        <Plus className="h-4 w-4" />
                       </button>
                       <button
                         type="button"
@@ -972,11 +1070,12 @@ export function App() {
                           setMedia((m) => ({ ...m, muted: !m.muted }));
                           piezo.playTick();
                         }}
-                        className={`rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${
+                        aria-label={media.muted ? 'إلغاء الكتم' : 'كتم الصوت'}
+                        className={`flex h-11 w-11 items-center justify-center rounded-lg border transition ${
                           media.muted ? 'border-red-500/50 bg-red-500/15 text-red-300' : 'border-white/10 bg-white/6 text-[#E2E8F0]'
                         }`}
                       >
-                        {media.muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                        {media.muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
                       </button>
                     </div>
                   </div>
@@ -987,7 +1086,7 @@ export function App() {
         </section>
 
         {/* ================================================================ */}
-        {/* SECTION 2: LUXURY 16-SCREEN MOCKUP GALLERY + 4 REAL WORLD CARDS  */}
+        {/* SECTION 2: 16-SCREEN GALLERY + 4 REAL WORLD CARDS                */}
         {/* ================================================================ */}
         <section id="worlds" className="scroll-section mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-20">
           <RealGallerySection onTryOn3D={handleTryScreenOn3D} />
@@ -1001,8 +1100,8 @@ export function App() {
                 أربعة عوالم حيّة على مكتبك
               </h2>
             </div>
-            <p className="max-w-md text-xs leading-relaxed text-[#94A3B8] sm:text-sm">
-              لقطات أصلية مباشرة من فيرموير V1.1 — انقر على أي عالم ليظهر فوراً على المجسم ثلاثي الأبعاد.
+            <p className="max-w-md text-sm leading-relaxed text-[#CBD5E1] sm:text-base">
+              لقطات من فيرموير V1.1 — انقر على أي عالم لعرضه على التصوّر ثلاثي الأبعاد.
             </p>
           </div>
 
@@ -1012,8 +1111,8 @@ export function App() {
               const imgSrc =
                 w.id === 'pixel'
                   ? pixelPet === 'cat'
-                    ? './screens/07_world_pixel_cat.png'
-                    : './screens/06_world_pixel_fox.png'
+                    ? SCREEN_IMAGE_PATHS.pixelCat
+                    : SCREEN_IMAGE_PATHS.pixelFox
                   : w.previewImage;
 
               return (
@@ -1031,22 +1130,24 @@ export function App() {
                     <img
                       src={imgSrc}
                       alt={w.nameAr}
+                      width={960}
+                      height={720}
                       className="h-full w-full object-cover object-center transition duration-500 group-hover:scale-[1.03]"
                       style={{ imageRendering: 'pixelated' }}
                       loading="lazy"
+                      decoding="async"
                     />
                   </button>
 
                   <div className="flex flex-1 flex-col p-4 sm:p-5">
                     <div className="mb-1.5 flex items-center justify-between gap-2">
                       <h3 className="text-base font-black text-[#F5F2EA] sm:text-lg">{w.nameAr}</h3>
-                      <span className="shrink-0 rounded-full border border-white/12 bg-white/6 px-2 py-0.5 text-[10px] font-bold text-[#E2E8F0]">
+                      <span className="shrink-0 rounded-full border border-white/12 bg-white/6 px-2.5 py-0.5 text-xs font-bold text-[#E2E8F0]">
                         {w.snackEmoji} {w.snackNameAr}
                       </span>
                     </div>
-                    <p className="text-xs leading-relaxed text-[#94A3B8]">{w.descriptionAr}</p>
+                    <p className="text-sm leading-relaxed text-[#CBD5E1]">{w.descriptionAr}</p>
 
-                    {/* Fox / Cat real PNG switcher right inside 8-bit Cozy Room card */}
                     {w.id === 'pixel' && (
                       <div className="mt-3 flex items-center gap-1.5">
                         {PIXEL_PETS.map((pet) => (
@@ -1059,10 +1160,10 @@ export function App() {
                               setScreenMode('face');
                               piezo.playTick();
                             }}
-                            className={`flex-1 rounded-lg border py-1 text-[11px] font-bold transition ${
+                            className={`min-h-[44px] flex-1 rounded-lg border py-1.5 text-sm font-bold transition ${
                               pixelPet === pet.id
                                 ? 'border-[#FFB048]/70 bg-[#FFB048]/18 text-[#FDBA74]'
-                                : 'border-white/10 bg-white/4 text-[#94A3B8] hover:text-[#F5F2EA]'
+                                : 'border-white/10 bg-white/4 text-[#CBD5E1] hover:text-[#F5F2EA]'
                             }`}
                           >
                             {pet.emoji} {pet.nameAr}
@@ -1074,10 +1175,10 @@ export function App() {
                     <button
                       type="button"
                       onClick={() => handleSelectWorld(w.id, true)}
-                      className="mt-auto flex items-center justify-between border-t border-white/8 pt-3 text-xs font-bold"
+                      className="mt-auto flex min-h-[44px] items-center justify-between border-t border-white/8 pt-3 text-sm font-bold"
                     >
                       <span style={{ color: w.accentHex }}>{isSelected ? 'مُفعّل الآن على المجسم' : 'عرض على المجسم'}</span>
-                      <span className="text-[#94A3B8] transition group-hover:-translate-x-1 group-hover:text-[#F5F2EA]">←</span>
+                      <span className="text-[#CBD5E1] transition group-hover:-translate-x-1 group-hover:text-[#F5F2EA]">←</span>
                     </button>
                   </div>
                 </div>
@@ -1087,17 +1188,17 @@ export function App() {
         </section>
 
         {/* ================================================================ */}
-        {/* SECTION 3: COMMERCIAL V1.1 FEATURES BENTO (Carousel on Mobile!)  */}
+        {/* SECTION 3: CORE FEATURES (Bento Desktop / Carousel Mobile)       */}
         {/* ================================================================ */}
         <section id="features" ref={featuresRef} className="scroll-section mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-20">
           <div className="mb-10 text-center">
             <p className="font-mono-spec mb-2 text-xs font-semibold tracking-[0.22em] text-[#14B8A6]">
-              COMMERCIAL EDITION V1.1
+              V1.1 FEATURES
             </p>
             <h2 className="text-3xl font-black tracking-tight text-[#F5F2EA] sm:text-4xl lg:text-5xl">
-              مصمم للاستخدام اليومي الاحترافي
+              مصمم للاستخدام اليومي على المكتب
             </h2>
-            <p className="mt-2 text-xs text-[#94A3B8] md:hidden">اسحب أفقياً لاستعراض المزايا</p>
+            <p className="mt-2 text-sm text-[#94A3B8] md:hidden">اسحب أفقياً لاستعراض المزايا</p>
           </div>
 
           <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-6 md:overflow-visible md:px-0 md:pb-0">
@@ -1106,11 +1207,9 @@ export function App() {
                 <Cpu className="h-5 w-5" />
               </div>
               <h3 className="text-xl font-black text-[#F5F2EA] sm:text-2xl">التبديل التلقائي لـ Stream Deck</h3>
-              <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#94A3B8] sm:text-base">
-                يتعرّف جهاز <span className="text-[#F5F2EA]">نواة · رفيقي</span> تلقائياً على النافذة النشطة على ويندوز
-                ويبدّل أزراره الستة بين <span className="font-mono-spec text-[#E2E8F0]">Chrome</span> و
-                <span className="font-mono-spec text-[#E2E8F0]"> VS Code</span> و
-                <span className="font-mono-spec text-[#E2E8F0]"> Premiere</span> عبر بروتوكول USB فائق الاستقرار.
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#CBD5E1] sm:text-base">
+                يتعرّف <span className="text-[#F5F2EA]">نواة · رفيقي</span> تلقائياً على النافذة النشطة على ويندوز
+                ويبدّل أزراره الستة بين برامجك عبر كابل USB.
               </p>
             </article>
 
@@ -1119,8 +1218,8 @@ export function App() {
                 <VolumeX className="h-5 w-5" />
               </div>
               <h3 className="text-lg font-black text-[#F5F2EA] sm:text-xl">الوضع الصامت للمكتب</h3>
-              <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">
-                كتم فوري لنغمات اللمس وتنبيهات البيزو بلمسة واحدة أثناء الاجتماعات أو العمل الليلي الهادئ، مع تعتيم تلقائي للشاشة.
+              <p className="mt-2 text-sm leading-relaxed text-[#CBD5E1] sm:text-base">
+                كتم فوري لنغمات اللمس والتنبيهات أثناء الاجتماعات أو العمل الليلي الهادئ، مع تعتيم تلقائي للشاشة.
               </p>
             </article>
 
@@ -1129,9 +1228,9 @@ export function App() {
                 <Clock className="h-5 w-5" />
               </div>
               <h3 className="text-lg font-black text-[#F5F2EA] sm:text-xl">مواقيت الصلاة والبومودورو</h3>
-              <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">
+              <p className="mt-2 text-sm leading-relaxed text-[#CBD5E1] sm:text-base">
                 ساعة أذان كاملة وجدول الصلوات الخمس بجانب مؤقت بومودورو{' '}
-                <span className="font-mono-spec text-[#F5F2EA]">7-Segment</span> حقيقي يحافظ على إيقاع يومك.
+                <span className="font-mono-spec text-[#F5F2EA]">7-Segment</span> لتنظيم وقتك.
               </p>
             </article>
 
@@ -1140,8 +1239,8 @@ export function App() {
                 <Cable className="h-5 w-5" />
               </div>
               <h3 className="text-lg font-black text-[#F5F2EA] sm:text-xl">كابل USB-C واحد</h3>
-              <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">
-                طاقة وبيانات ومزامنة المهام والوسائط والأيقونات عبر كابل واحد مضفّر مرتب يبقي سطح مكتبك نظيفاً تماماً.
+              <p className="mt-2 text-sm leading-relaxed text-[#CBD5E1] sm:text-base">
+                طاقة وبيانات ومزامنة المهام والوسائط والأيقونات عبر كابل واحد يبقي مكتبك مرتباً.
               </p>
             </article>
 
@@ -1149,16 +1248,16 @@ export function App() {
               <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl border border-white/20 bg-white/8 text-[#F5F2EA]">
                 <Sparkles className="h-5 w-5" />
               </div>
-              <h3 className="text-lg font-black text-[#F5F2EA] sm:text-xl">مثبّت ويندوز الاحترافي</h3>
-              <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">
-                تشغيل تلقائي في الخلفية بجانب الساعة، واجهة تحكم عربية كاملة، ومزامنة سريعة بدون أي إعدادات برمجية.
+              <h3 className="text-lg font-black text-[#F5F2EA] sm:text-xl">تطبيق ويندوز المرافق</h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#CBD5E1] sm:text-base">
+                يتطلب ويندوز — تشغيل في الخلفية بجانب الساعة، واجهة تحكم عربية، ومزامنة سريعة.
               </p>
             </article>
           </div>
         </section>
 
         {/* ================================================================ */}
-        {/* SECTION 4: SCROLL-DRIVEN EXPLODED VIEW + SPECS + BOX CONTENTS    */}
+        {/* SECTION 4: EXPLODED 3D VISUALIZATION + SPECS                     */}
         {/* ================================================================ */}
         <section id="architecture" ref={explodedSectionRef} className="scroll-section mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-22">
           <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end">
@@ -1169,19 +1268,28 @@ export function App() {
               <h2 className="text-3xl font-black tracking-tight text-[#F5F2EA] sm:text-4xl lg:text-5xl">
                 البنية الهندسية والأبعاد 3D
               </h2>
+              <p className="mt-2 text-sm text-[#94A3B8] sm:text-base">
+                تصوّر ثلاثي الأبعاد لطبقات الجهاز أثناء مرحلة التطوير.
+              </p>
             </div>
 
-            <div className="glass-pill flex items-center gap-3 rounded-2xl px-4 py-2.5">
-              <span className="text-xs font-bold text-[#94A3B8]">تفكيك الطبقات</span>
+            <div className="glass-pill flex min-h-[48px] items-center gap-3 rounded-2xl px-4 py-2">
+              <label htmlFor="explode-range" className="text-sm font-bold text-[#CBD5E1]">
+                تفكيك الطبقات
+              </label>
               <input
+                id="explode-range"
                 type="range"
                 min={0}
                 max={100}
                 value={Math.round(effectiveExplode * 100)}
-                onChange={(e) => setManualExplode(Number(e.target.value) / 100)}
-                className="h-1.5 w-28 accent-[#D6A24C]"
+                onChange={(e) => {
+                  setArchitectureVisible(true);
+                  setManualExplode(Number(e.target.value) / 100);
+                }}
+                className="h-6 w-28 accent-[#D6A24C]"
               />
-              <span className="font-mono-spec min-w-[38px] text-xs font-bold text-[#F0C77B]">
+              <span className="font-mono-spec min-w-[40px] text-sm font-bold text-[#F0C77B]">
                 {Math.round(effectiveExplode * 100)}%
               </span>
             </div>
@@ -1190,42 +1298,59 @@ export function App() {
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="glass-panel relative overflow-hidden rounded-[28px] lg:col-span-7">
               <div className="h-[340px] w-full sm:h-[460px]">
-                <NawahScene
-                  enclosure={currentEnclosure}
-                  world={worldId}
-                  pixelPet={pixelPet}
-                  screenMode={screenMode}
-                  environmentMode="studio"
-                  showPhoneComparison={false}
-                  mood="happy"
-                  xp={xp}
-                  level={level}
-                  deckApp={deckApp}
-                  deckPage={deckPage}
-                  deckFlashIndex={deckFlashIndex}
-                  tasks={tasks}
-                  media={media}
-                  pomo={pomo}
-                  ledColor={currentWorld.ledHex}
-                  explodedAmount={effectiveExplode}
-                  activeLayerId={activeLayerId}
-                  showLayerCallouts={true}
-                  pokeTrigger={0}
-                  feedTimestamp={0}
-                  bubbleText={null}
-                  onScreenTap={() => {}}
-                  onSelectLayer={(id) => {
-                    setActiveLayerId(id);
-                    piezo.playTick();
-                  }}
-                  cameraPreset="exploded"
-                />
+                {isClient && architectureVisible ? (
+                  <Suspense
+                    fallback={
+                      <SceneFallback
+                        imageSrc={SCREEN_IMAGE_PATHS.hub}
+                        label="جارٍ تحميل العرض التفجيري..."
+                      />
+                    }
+                  >
+                    <LazyNawahScene
+                      enclosure={currentEnclosure}
+                      world={worldId}
+                      pixelPet={pixelPet}
+                      screenMode={screenMode}
+                      environmentMode="studio"
+                      showPhoneComparison={false}
+                      mood="happy"
+                      xp={xp}
+                      level={level}
+                      deckApp={deckApp}
+                      deckPage={deckPage}
+                      deckFlashIndex={deckFlashIndex}
+                      tasks={tasks}
+                      media={media}
+                      pomo={pomo}
+                      ledColor={currentWorld.ledHex}
+                      explodedAmount={effectiveExplode}
+                      activeLayerId={activeLayerId}
+                      showLayerCallouts={true}
+                      pokeTrigger={0}
+                      feedTimestamp={0}
+                      bubbleText={null}
+                      reducedMotion={reducedMotion}
+                      onScreenTap={() => {}}
+                      onSelectLayer={(id) => {
+                        setActiveLayerId(id);
+                        piezo.playTick();
+                      }}
+                      cameraPreset="exploded"
+                    />
+                  </Suspense>
+                ) : (
+                  <SceneFallback
+                    imageSrc={SCREEN_IMAGE_PATHS.hub}
+                    label="مرّر هنا لتحميل العرض التفجيري ثلاثي الأبعاد"
+                  />
+                )}
               </div>
               {manualExplode !== null && (
                 <button
                   type="button"
                   onClick={() => setManualExplode(null)}
-                  className="glass-pill absolute bottom-4 left-4 rounded-full px-3 py-1 text-[11px] font-bold text-[#94A3B8] hover:text-[#F5F2EA]"
+                  className="glass-pill absolute bottom-4 left-4 min-h-[44px] rounded-full px-4 py-2 text-xs font-bold text-[#CBD5E1] hover:text-[#F5F2EA]"
                 >
                   ربط بالتمرير التلقائي
                 </button>
@@ -1240,26 +1365,27 @@ export function App() {
                     key={layer.id}
                     type="button"
                     onClick={() => {
+                      setArchitectureVisible(true);
                       setActiveLayerId(layer.id);
                       if (effectiveExplode < 0.5) setManualExplode(0.9);
                       piezo.playTick();
                     }}
-                    className={`glass-panel rounded-2xl p-3.5 text-right transition sm:p-4 ${
+                    className={`glass-panel min-h-[48px] rounded-2xl p-4 text-right transition ${
                       active ? 'border-[#F0C77B]/65 bg-[#D6A24C]/12' : 'hover:border-white/20'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
-                        <span className="font-mono-spec flex h-6 w-6 items-center justify-center rounded-md border border-[#D6A24C]/40 bg-[#D6A24C]/12 text-[11px] font-bold text-[#F0C77B]">
+                        <span className="font-mono-spec flex h-6 w-6 items-center justify-center rounded-md border border-[#D6A24C]/40 bg-[#D6A24C]/12 text-xs font-bold text-[#F0C77B]">
                           0{index + 1}
                         </span>
-                        <span className="text-sm font-extrabold text-[#F5F2EA]">{layer.nameAr}</span>
+                        <span className="text-sm font-extrabold text-[#F5F2EA] sm:text-base">{layer.nameAr}</span>
                       </div>
-                      <span className="font-mono-spec text-[10px] font-semibold text-[#94A3B8]">
-                        {layer.spec.split('·')[0].trim()}
+                      <span className="font-mono-spec text-xs font-semibold text-[#94A3B8]">
+                        {layer.spec}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#94A3B8]">{layer.descriptionAr}</p>
+                    <p className="mt-1.5 text-sm leading-relaxed text-[#CBD5E1]">{layer.descriptionAr}</p>
                   </button>
                 );
               })}
@@ -1268,50 +1394,51 @@ export function App() {
 
           <div className="mt-6 grid gap-5 lg:grid-cols-2">
             <div className="glass-panel rounded-3xl p-5 sm:p-7">
-              <h3 className="mb-4 flex items-center gap-2 text-base font-black text-[#F5F2EA] sm:text-lg">
+              <h3 className="mb-4 flex items-center gap-2 text-lg font-black text-[#F5F2EA]">
                 <Ruler className="h-5 w-5 text-[#F0C77B]" />
-                <span>المواصفات الفيزيائية الدقيقة</span>
+                <span>المواصفات التصميمية (قابلة للتحديث)</span>
               </h3>
               <dl className="grid grid-cols-2 gap-3 text-sm">
                 {[
-                  { k: 'الأبعاد الكلية', v: '96 × 66 × 38 mm' },
+                  { k: 'الأبعاد المستهدفة', v: '96 × 66 × 38 mm' },
                   { k: 'زاوية العرض', v: '15° Tilt' },
                   { k: 'الشاشة', v: '2.8" Touch' },
                   { k: 'الاتصال', v: 'ESP32 · USB-C' },
-                  { k: 'مواد الهيكل', v: 'Matte 3D Printed' },
-                  { k: 'الإطار الأمامي', v: '4-Bar Alloy' },
+                  { k: 'النظام المطلوب', v: 'Windows' },
+                  { k: 'الحالة الحالية', v: 'In Development' },
                 ].map((spec) => (
-                  <div key={spec.k} className="rounded-xl border border-white/8 bg-white/4 p-3">
-                    <dt className="text-xs text-[#94A3B8]">{spec.k}</dt>
-                    <dd className="font-mono-spec mt-1 text-xs font-bold text-[#F5F2EA] sm:text-sm">{spec.v}</dd>
+                  <div key={spec.k} className="rounded-xl border border-white/8 bg-white/4 p-3.5">
+                    <dt className="text-xs text-[#94A3B8] sm:text-sm">{spec.k}</dt>
+                    <dd className="font-mono-spec mt-1 text-sm font-bold text-[#F5F2EA]">{spec.v}</dd>
                   </div>
                 ))}
               </dl>
             </div>
 
             <div className="glass-panel rounded-3xl p-5 sm:p-7">
-              <h3 className="mb-4 flex items-center gap-2 text-base font-black text-[#F5F2EA] sm:text-lg">
+              <h3 className="mb-4 flex items-center gap-2 text-lg font-black text-[#F5F2EA]">
                 <Box className="h-5 w-5 text-[#14B8A6]" />
-                <span>محتويات الصندوق الفاخر</span>
+                <span>ما يُتوقّع تضمينه مع الجهاز</span>
               </h3>
               <ul className="grid gap-2.5 text-sm sm:grid-cols-2">
                 {[
-                  'جهاز نواة · رفيقي V1.1 باللون المختار',
-                  'قلم لمس جانبي متوازن مع المشبك',
-                  'كابل USB-C مضفّر عالي الجودة',
-                  'بطاقة الدفعة التأسيسية المرقّمة',
+                  'جهاز نواة · رفيقي V1.1',
+                  'قلم لمس جانبي',
+                  'كابل USB-C',
                   'تطبيق BuddyDeck لويندوز',
-                  'علبة إهداء فاخرة مبطّنة',
                 ].map((item) => (
                   <li
                     key={item}
-                    className="flex items-start gap-2 rounded-xl border border-white/8 bg-white/4 p-3 text-xs text-[#E2E8F0] sm:text-sm"
+                    className="flex items-start gap-2.5 rounded-xl border border-white/8 bg-white/4 p-3.5 text-sm text-[#E2E8F0]"
                   >
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#14B8A6]" />
                     <span className="leading-snug">{item}</span>
                   </li>
                 ))}
               </ul>
+              <p className="mt-4 text-sm text-[#94A3B8]">
+                محتويات العلبة النهائية تُؤكّد قبل بدء التصنيع.
+              </p>
             </div>
           </div>
         </section>
@@ -1322,10 +1449,10 @@ export function App() {
         <section id="how-it-works" className="scroll-section mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-20">
           <div className="mb-8 text-center">
             <p className="font-mono-spec mb-2 text-xs font-semibold tracking-[0.22em] text-[#F0C77B]">
-              PLUG &amp; PLAY SETUP
+              SETUP
             </p>
             <h2 className="text-3xl font-black tracking-tight text-[#F5F2EA] sm:text-4xl">
-              كيف يعمل؟ في 3 خطوات فقط
+              كيف يعمل؟ في 3 خطوات
             </h2>
           </div>
 
@@ -1335,19 +1462,19 @@ export function App() {
                 step: '01',
                 icon: Cable,
                 title: 'وصّل كابل USB-C',
-                desc: 'ضع نواة · رفيقي على مكتبك ووصله بكابل USB-C واحد مع جهاز الكمبيوتر دون محولات طاقة إضافية.',
+                desc: 'ضع نواة · رفيقي على مكتبك ووصله بكابل USB-C واحد مع جهاز ويندوز.',
               },
               {
                 step: '02',
                 icon: Download,
-                title: 'شغّل BuddyDeck',
-                desc: 'ثبّت تطبيق ويندوز الاحترافي ليبدأ التشغيل التلقائي ويضبط مواقيت الصلاة والمهام وأيقونات برامجك.',
+                title: 'شغّل تطبيق BuddyDeck',
+                desc: 'يتطلب ويندوز — يضبط مواقيت الصلاة والمهام وأيقونات برامجك تلقائياً.',
               },
               {
                 step: '03',
                 icon: Sparkles,
-                title: 'استمتع بـ 16 شاشة ووضع ذكي',
-                desc: 'تنقّل بلمسة واحدة بين الرفيق والبومودورو، ستريم ديك، مهام اليوم، الوسائط، ساعة الأذان، الطقس، والمزيد.',
+                title: 'تنقّل بين الأوضاع باللمس',
+                desc: 'الرفيق والبومودورو، ستريم ديك، مهام اليوم، الوسائط، ساعة الأذان، والطقس.',
               },
             ].map((item) => {
               const Icon = item.icon;
@@ -1360,7 +1487,7 @@ export function App() {
                     <span className="font-mono-spec text-2xl font-black text-white/15">{item.step}</span>
                   </div>
                   <h3 className="text-lg font-black text-[#F5F2EA]">{item.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">{item.desc}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-[#CBD5E1] sm:text-base">{item.desc}</p>
                 </div>
               );
             })}
@@ -1368,9 +1495,14 @@ export function App() {
         </section>
 
         {/* ================================================================ */}
-        {/* SECTION 6: FOUNDERS PRE-ORDER & LIVE EMAIL/WHATSAPP PASS         */}
+        {/* SECTION 6: FAQ + VISIBLE WHATSAPP                                */}
         {/* ================================================================ */}
-        <PreOrderSection
+        <FaqSection />
+
+        {/* ================================================================ */}
+        {/* SECTION 7: INTEREST VALIDATION FORM                              */}
+        {/* ================================================================ */}
+        <InterestSection
           selectedEnclosure={enclosureId}
           selectedWorld={worldId}
           onSelectEnclosure={setEnclosureId}
@@ -1381,12 +1513,18 @@ export function App() {
       <footer className="relative z-10 border-t border-white/8 px-4 py-8 sm:px-6">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-right">
           <div>
-            <div className="text-sm font-black text-[#F5F2EA]">نواة · رفيقي V1.1</div>
-            <div className="text-xs text-[#94A3B8]">تصميم صناعي وتطوير عربي · الدفعة التأسيسية 2026</div>
+            <div className="text-base font-black text-[#F5F2EA]">نواة · رفيقي V1.1</div>
+            <div className="text-sm text-[#94A3B8]">قيد التطوير · يتطلب ويندوز · تسجيل اهتمام مجاني</div>
           </div>
-          <div className="font-mono-spec text-xs text-[#64748B]">
-            96×66×38mm · ESP32 · USB-C · V1.1
-          </div>
+          <a
+            href={WHATSAPP_DEFAULT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-[44px] items-center gap-2 rounded-xl border border-[#22C55E]/40 bg-[#22C55E]/12 px-4 py-2 text-sm font-bold text-[#86EFAC] transition hover:bg-[#22C55E] hover:text-[#052E16]"
+          >
+            <MessageCircle className="h-4 w-4" />
+            <span>واتساب مباشر</span>
+          </a>
         </div>
       </footer>
     </div>

@@ -6,9 +6,10 @@ import { createWalnutDeskTexture } from './proceduralTextures';
 
 interface DeskEnvironmentProps {
   ledColor: string;
+  reducedMotion?: boolean;
 }
 
-export const DeskEnvironment: React.FC<DeskEnvironmentProps> = ({ ledColor }) => {
+export const DeskEnvironment: React.FC<DeskEnvironmentProps> = ({ ledColor, reducedMotion = false }) => {
   const walnutTexture = useMemo(() => createWalnutDeskTexture(), []);
   const steamGroupRef = useRef<THREE.Group>(null);
   const stripMatRef = useRef<THREE.MeshStandardMaterial>(null);
@@ -53,6 +54,7 @@ export const DeskEnvironment: React.FC<DeskEnvironmentProps> = ({ ledColor }) =>
 
   useFrame((state) => {
     const t = state.clock.elapsedTime;
+    if (reducedMotion) return;
     if (steamGroupRef.current) {
       steamGroupRef.current.children.forEach((child, i) => {
         const phase = (t * 0.45 + i * 0.33) % 1;

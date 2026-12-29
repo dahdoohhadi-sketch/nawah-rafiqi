@@ -40,6 +40,7 @@ interface NawahRafiqiModelProps {
   onSelectLayer?: (id: string) => void;
   bubbleText: string | null;
   toastText?: string | null;
+  reducedMotion?: boolean;
 }
 
 // Accurate real-world proportions: 96 mm x 66 mm x 38 mm at scale 1 unit = 40 mm
@@ -76,6 +77,7 @@ export const NawahRafiqiModel: React.FC<NawahRafiqiModelProps> = ({
   onSelectLayer,
   bubbleText,
   toastText,
+  reducedMotion = false,
 }) => {
   const rootRef = useRef<THREE.Group>(null);
   const bodySpringRef = useRef({ y: 0, vy: 0, scaleY: 1, vsy: 0 });
@@ -139,7 +141,7 @@ export const NawahRafiqiModel: React.FC<NawahRafiqiModelProps> = ({
   useEffect(() => {
     if (pokeTrigger !== lastPokeRef.current) {
       lastPokeRef.current = pokeTrigger;
-      if (screenMode === 'face') {
+      if (screenMode === 'face' && !reducedMotion) {
         bodySpringRef.current.vy = mood === 'angry' ? 1.6 : 2.9;
         bodySpringRef.current.vsy = -1.6;
       }
@@ -190,10 +192,10 @@ export const NawahRafiqiModel: React.FC<NawahRafiqiModelProps> = ({
     sp.scaleY += sp.vsy * dt;
 
     if (rootRef.current) {
-      const isFaceAngry = screenMode === 'face' && mood === 'angry';
+      const isFaceAngry = !reducedMotion && screenMode === 'face' && mood === 'angry';
       const angryShakeX = isFaceAngry ? Math.sin(state.clock.elapsedTime * 48) * 0.032 : 0;
       const angryShakeZ = isFaceAngry ? Math.sin(state.clock.elapsedTime * 54) * 0.024 : 0;
-      const idleFloat = explodedAmount > 0.05 ? Math.sin(state.clock.elapsedTime * 1.1) * 0.025 : 0;
+      const idleFloat = !reducedMotion && explodedAmount > 0.05 ? Math.sin(state.clock.elapsedTime * 1.1) * 0.025 : 0;
       rootRef.current.position.set(angryShakeX, sp.y + idleFloat, 0);
       rootRef.current.rotation.z = angryShakeZ;
       const invXZ = 1 / Math.sqrt(Math.max(0.75, sp.scaleY));
@@ -202,7 +204,7 @@ export const NawahRafiqiModel: React.FC<NawahRafiqiModelProps> = ({
 
     // Pulse RGB status LED
     if (ledMatRef.current) {
-      const pulse =
+      const pulse = reducedMotion ? 1.85 :
         mood === 'angry'
           ? 2.6 + Math.sin(state.clock.elapsedTime * 16) * 1.4
           : mood === 'love'
@@ -414,7 +416,7 @@ export const NawahRafiqiModel: React.FC<NawahRafiqiModelProps> = ({
         </group>
 
         {/* ---------------------------------------------------------------- */}
-        {/* LAYER 3: 2.8" TOUCH DISPLAY (Zero overlays / ZERO Z-Fighting!)   */}
+        {/* LAYER 3: 2.8" TOUCH DISPLAY (Zero overlays / cleanly recessed display)   */}
         {/* ---------------------------------------------------------------- */}
         <group ref={screenRef} name="layer-screen">
           {/* Opaque backing plate cleanly behind the live LCD plane */}
@@ -467,7 +469,7 @@ export const NawahRafiqiModel: React.FC<NawahRafiqiModelProps> = ({
         </group>
 
         {/* ---------------------------------------------------------------- */}
-        {/* LAYER 4: 4 SEPARATE OUTER PERIMETER BEZEL BARS (Zero Z-Fighting) */}
+        {/* LAYER 4: 4 SEPARATE OUTER PERIMETER BEZEL BARS (separate perimeter framing) */}
         {/* ---------------------------------------------------------------- */}
         <group ref={bezelRef} name="layer-bezel">
           {/* Top Bar */}

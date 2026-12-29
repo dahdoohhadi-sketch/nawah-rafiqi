@@ -54,6 +54,7 @@ interface NawahSceneProps {
   onSelectLayer?: (id: string) => void;
   onZoomChange?: (percent: number) => void;
   cameraPreset?: 'hero' | 'exploded' | 'studio';
+  reducedMotion?: boolean;
   className?: string;
 }
 
@@ -181,10 +182,11 @@ const SceneInner: React.FC<SceneInnerProps> = (props) => {
         onSelectLayer={props.onSelectLayer}
         bubbleText={props.bubbleText}
         toastText={props.toastText}
+        reducedMotion={props.reducedMotion}
       />
 
       {props.explodedAmount < 0.15 && props.environmentMode === 'desk' && (
-        <DeskEnvironment ledColor={props.ledColor} />
+        <DeskEnvironment ledColor={props.ledColor} reducedMotion={props.reducedMotion} />
       )}
       {(props.explodedAmount < 0.15 && props.environmentMode === 'studio') && (
         <MeasurementStudio showPhoneComparison={props.showPhoneComparison} accentHex={props.ledColor} />
@@ -326,3 +328,5 @@ export const NawahScene = React.forwardRef<NawahSceneHandle, NawahSceneProps>((p
 });
 
 NawahScene.displayName = 'NawahScene';
+
+export default NawahScene;

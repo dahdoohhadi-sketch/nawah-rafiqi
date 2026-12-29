@@ -51,15 +51,6 @@ export interface TaskItem {
   tag: string;
 }
 
-export interface DeckButtonSpec {
-  id: string;
-  label: string;
-  sublabel: string;
-  color: string;
-  icon: string;
-  shortcut: string;
-}
-
 export interface MediaState {
   title: string;
   artist: string;
@@ -98,26 +89,33 @@ export interface RealScreenItem {
   targetPet?: PixelPetId;
 }
 
-export interface ReservationRecord {
+export interface PriceOption {
+  id: string;
+  label: string;
+}
+
+export interface FaqItem {
+  id: string;
+  questionAr: string;
+  answerAr: string;
+}
+
+export interface InterestSubmission {
   name: string;
-  contact: string;
+  whatsapp: string;
   city: string;
   enclosure: EnclosureId;
   world: WorldId;
-  quantity: number;
-  notes: string;
-  code: string;
-  slotNumber: number;
-  emailSent: boolean;
-  emailMessage: string;
+  priceOption: string;
+  favoriteFeature: string;
   whatsappUrl: string;
 }
 
+// All 16 firmware V1.1 screenshots converted to lossless WebP
 export const REAL_SCREENS: RealScreenItem[] = [
-  // العوالم الأربعة (6 لقطات)
   {
     id: 'scr-02',
-    src: './screens/02_world_arabic_happy.png',
+    src: './screens/02_world_arabic_happy.webp',
     titleAr: 'المجلس العربي · سعيد',
     captionAr: 'شخصية المجلس بالغترة والعقال مع الفانوس والمشربية والدلّة وشريط البومودورو وموعد العصر 15:07.',
     category: 'worlds',
@@ -127,7 +125,7 @@ export const REAL_SCREENS: RealScreenItem[] = [
   },
   {
     id: 'scr-04',
-    src: './screens/04_world_kawaii_happy.png',
+    src: './screens/04_world_kawaii_happy.webp',
     titleAr: 'موتشي الكلاسيكي · Kawaii',
     captionAr: 'مخلوق موتشي الكريمي بالفيونكة الوردية والفقاعات العائمة والعيون البنفسجية اللامعة.',
     category: 'worlds',
@@ -137,7 +135,7 @@ export const REAL_SCREENS: RealScreenItem[] = [
   },
   {
     id: 'scr-05',
-    src: './screens/05_world_anime_happy.png',
+    src: './screens/05_world_anime_happy.webp',
     titleAr: 'أنمي ساكورا · Anime',
     captionAr: 'شخصية الأنمي بالشعر البنفسجي والعيون الزرقاء اللامعة وبتلات الساكورا والياقة المدرسية.',
     category: 'worlds',
@@ -147,7 +145,7 @@ export const REAL_SCREENS: RealScreenItem[] = [
   },
   {
     id: 'scr-06',
-    src: './screens/06_world_pixel_fox.png',
+    src: './screens/06_world_pixel_fox.webp',
     titleAr: 'الغرفة الدافئة 8-bit · الثعلب',
     captionAr: 'غرفة بكسل دافئة كاملة بمدفأة مشتعلة ومكتبة كتب ونافذة سحب مع الثعلب الجالس.',
     category: 'worlds',
@@ -158,7 +156,7 @@ export const REAL_SCREENS: RealScreenItem[] = [
   },
   {
     id: 'scr-07',
-    src: './screens/07_world_pixel_cat.png',
+    src: './screens/07_world_pixel_cat.webp',
     titleAr: 'الغرفة الدافئة 8-bit · القطة',
     captionAr: 'نفس الغرفة الدافئة مع القطة الرمادية القابلة للتبديل لحظياً من التطبيق أو الجهاز.',
     category: 'worlds',
@@ -169,7 +167,7 @@ export const REAL_SCREENS: RealScreenItem[] = [
   },
   {
     id: 'scr-03',
-    src: './screens/03_world_arabic_angry.png',
+    src: './screens/03_world_arabic_angry.webp',
     titleAr: 'المجلس العربي · حالة الغضب',
     captionAr: 'تفاعل حي عند الإزعاج المتكرر: يتحول الجو والفانوس للأحمر ويظهر تعبير الغضب حتى تهدئته.',
     category: 'worlds',
@@ -177,19 +175,18 @@ export const REAL_SCREENS: RealScreenItem[] = [
     targetMode: 'face',
     targetWorld: 'arabic',
   },
-  // شاشات الإنتاجية والنظام (10 لقطات)
   {
     id: 'scr-01',
-    src: './screens/01_splash_nawah.png',
+    src: './screens/01_splash_nawah.webp',
     titleAr: 'شاشة الإقلاع · EDITION 1.1',
-    captionAr: 'شاشة الترحيب الفاخرة بشعار نواة الذهبي عند توصيل كابل USB-C.',
+    captionAr: 'شاشة الترحيب بشعار نواة الذهبي عند توصيل كابل USB-C.',
     category: 'system',
     tagAr: 'إقلاع النظام',
     targetMode: 'splash',
   },
   {
     id: 'scr-08',
-    src: './screens/08_screen_stream_deck.png',
+    src: './screens/08_screen_stream_deck.webp',
     titleAr: 'ستريم ديك الذكي',
     captionAr: '6 أزرار عربية كبيرة (تشغيل، كتم، نسخ، لصق، لقطة، يوتيوب) مع مؤشر CPU/RAM وأسهم الصفحات.',
     category: 'system',
@@ -198,34 +195,34 @@ export const REAL_SCREENS: RealScreenItem[] = [
   },
   {
     id: 'scr-09',
-    src: './screens/09_screen_tasks_usb.png',
+    src: './screens/09_screen_tasks_usb.webp',
     titleAr: 'مهام اليوم عبر USB',
-    captionAr: 'قائمة مهام عربية واضحة تلمسها للتأشير والشطب الفوري بالفيروزي ومزامنتها مع الكمبيوتر.',
+    captionAr: 'قائمة مهام عربية واضحة تلمسها للتأشير والشطب بالفيروزي ومزامنتها مع الكمبيوتر.',
     category: 'system',
     tagAr: 'مهام USB',
     targetMode: 'tasks',
   },
   {
     id: 'scr-10',
-    src: './screens/10_screen_media_controls.png',
+    src: './screens/10_screen_media_controls.webp',
     titleAr: 'الوسائط والتحكم بالصوت',
-    captionAr: 'عنوان عربي وشريط تقدم مع 5 أزرار لمس مريحة (خفض، سابق، إيقاف، تالي، رفع) وزر كتم.',
+    captionAr: 'عنوان عربي وشريط تقدم مع 5 أزرار لمس (خفض، سابق، إيقاف، تالي، رفع) وزر كتم.',
     category: 'system',
     tagAr: 'وسائط وصوت',
     targetMode: 'media',
   },
   {
     id: 'scr-11',
-    src: './screens/11_screen_hub_menu.png',
+    src: './screens/11_screen_hub_menu.webp',
     titleAr: 'القائمة الرئيسية العربية',
-    captionAr: 'تجربة 4 في 1 واضحة للانتقال السريع بين ستريم ديك، البومودورو، ساعة الأذان، وشاشة الكمبيوتر.',
+    captionAr: 'قائمة 4 في 1 واضحة للانتقال السريع بين ستريم ديك، البومودورو، ساعة الأذان، وشاشة الكمبيوتر.',
     category: 'system',
     tagAr: 'القائمة Hub',
     targetMode: 'hub',
   },
   {
     id: 'scr-12',
-    src: './screens/12_screen_adhan_clock.png',
+    src: './screens/12_screen_adhan_clock.webp',
     titleAr: 'ساعة الأذان ومواقيت الصلاة',
     captionAr: 'ساعة رقمية كبيرة مع عداد تنازلي للصلاة القادمة وجدول الصلوات الخمس بالعربية.',
     category: 'system',
@@ -234,16 +231,16 @@ export const REAL_SCREENS: RealScreenItem[] = [
   },
   {
     id: 'scr-13',
-    src: './screens/13_screen_pc_stats.png',
+    src: './screens/13_screen_pc_stats.webp',
     titleAr: 'إحصائيات الكمبيوتر الحية',
-    captionAr: 'مراقبة المعالج والذاكرة والشبكة عبر USB-C مع منحنى حي فوري الأداء.',
+    captionAr: 'مراقبة المعالج والذاكرة والشبكة عبر USB-C مع منحنى حي.',
     category: 'system',
     tagAr: 'أداء النظام',
     targetMode: 'pc',
   },
   {
     id: 'scr-14',
-    src: './screens/14_screen_weather.png',
+    src: './screens/14_screen_weather.webp',
     titleAr: 'الطقس وتوقعات 3 أيام',
     captionAr: 'درجة الحرارة الحالية وحالة الطقس وتوقعات الأيام الثلاثة القادمة بالعربية.',
     category: 'system',
@@ -252,7 +249,7 @@ export const REAL_SCREENS: RealScreenItem[] = [
   },
   {
     id: 'scr-15',
-    src: './screens/15_screen_calendar.png',
+    src: './screens/15_screen_calendar.webp',
     titleAr: 'التقويم والمواعيد اليومية',
     captionAr: 'استعراض جدول مواعيدك اليومية المرتبط بتقويم Google / Apple / Outlook.',
     category: 'system',
@@ -261,7 +258,7 @@ export const REAL_SCREENS: RealScreenItem[] = [
   },
   {
     id: 'scr-16',
-    src: './screens/16_screen_today_habits.png',
+    src: './screens/16_screen_today_habits.webp',
     titleAr: 'الربط والعادات اليومية',
     captionAr: 'متابعة السلسلة اليومية (Streak) وحالة الاتصال والعادات المنجزة في لمحة واحدة.',
     category: 'system',
@@ -271,22 +268,22 @@ export const REAL_SCREENS: RealScreenItem[] = [
 ];
 
 export const SCREEN_IMAGE_PATHS = {
-  splash: './screens/01_splash_nawah.png',
-  arabicHappy: './screens/02_world_arabic_happy.png',
-  arabicAngry: './screens/03_world_arabic_angry.png',
-  classic: './screens/04_world_kawaii_happy.png',
-  anime: './screens/05_world_anime_happy.png',
-  pixelFox: './screens/06_world_pixel_fox.png',
-  pixelCat: './screens/07_world_pixel_cat.png',
-  deck: './screens/08_screen_stream_deck.png',
-  tasks: './screens/09_screen_tasks_usb.png',
-  media: './screens/10_screen_media_controls.png',
-  hub: './screens/11_screen_hub_menu.png',
-  adhan: './screens/12_screen_adhan_clock.png',
-  pc: './screens/13_screen_pc_stats.png',
-  weather: './screens/14_screen_weather.png',
-  calendar: './screens/15_screen_calendar.png',
-  habits: './screens/16_screen_today_habits.png',
+  splash: './screens/01_splash_nawah.webp',
+  arabicHappy: './screens/02_world_arabic_happy.webp',
+  arabicAngry: './screens/03_world_arabic_angry.webp',
+  classic: './screens/04_world_kawaii_happy.webp',
+  anime: './screens/05_world_anime_happy.webp',
+  pixelFox: './screens/06_world_pixel_fox.webp',
+  pixelCat: './screens/07_world_pixel_cat.webp',
+  deck: './screens/08_screen_stream_deck.webp',
+  tasks: './screens/09_screen_tasks_usb.webp',
+  media: './screens/10_screen_media_controls.webp',
+  hub: './screens/11_screen_hub_menu.webp',
+  adhan: './screens/12_screen_adhan_clock.webp',
+  pc: './screens/13_screen_pc_stats.webp',
+  weather: './screens/14_screen_weather.webp',
+  calendar: './screens/15_screen_calendar.webp',
+  habits: './screens/16_screen_today_habits.webp',
 } as const;
 
 export const ENCLOSURES: EnclosurePreset[] = [
@@ -405,7 +402,7 @@ export const INITIAL_TASKS: TaskItem[] = [
   { id: 't1', text: 'مراجعة تصميم غلاف نواة 3D', done: true, tag: 'عتاد' },
   { id: 't2', text: 'جلسة تركيز بومودورو 25 دقيقة', done: true, tag: 'تركيز' },
   { id: 't3', text: 'تجهيز أزرار ستريم ديك', done: false, tag: 'نظام' },
-  { id: 't4', text: 'تحضير الدفعة التأسيسية (20)', done: false, tag: 'شحن' },
+  { id: 't4', text: 'متابعة مهام اليوم عبر USB', done: false, tag: 'مهام' },
 ];
 
 export const TRACKS = [
@@ -417,42 +414,75 @@ export const TRACKS = [
 export const EXPLODED_LAYERS: ExplodedLayerInfo[] = [
   {
     id: 'bezel',
-    nameAr: 'الإطار النحاسي الخارجي',
-    spec: '4-Bar CNC Frame · 96 × 66 mm',
-    descriptionAr: 'مبني من 4 قضبان منفصلة تحيط بمحيط الشاشة بدقة صفر تداخل (Zero Z-Fighting) لمنح الشاشة نقاءً كاملاً من كل زاوية.',
+    nameAr: 'الإطار الأمامي',
+    spec: '4-Bar Frame',
+    descriptionAr: 'مبني من 4 قضبان منفصلة تحيط بمحيط الشاشة لتبقى واضحة من زوايا النظر المختلفة.',
     offsetZ: 0.92,
   },
   {
     id: 'screen',
     nameAr: 'شاشة اللمس 2.8 بوصة',
-    spec: '2.8" IPS/TFT · Live Touch · 30 FPS',
-    descriptionAr: 'شاشة عرض ساطعة عالية التباين تعرض العوالم الأربعة، ستريم ديك التفاعلي، المهام، ومواقيت الصلاة بوضوح فائق.',
+    spec: '2.8" Touch Display',
+    descriptionAr: 'شاشة عرض تعرض العوالم الأربعة، ستريم ديك التفاعلي، المهام، ومواقيت الصلاة.',
     offsetZ: 0.46,
   },
   {
     id: 'pcb',
     nameAr: 'لوحة ESP32 الرئيسية',
-    spec: 'Dual-Core 240MHz · CH340 USB-C',
-    descriptionAr: 'عقل الجهاز المدمج مع ذاكرة فلاش للأيقونات والخطوط، وحدة صوت بيزو داخلية، وشريحة اتصال USB-C سريعة الاستجابة.',
+    spec: 'ESP32 · USB-C',
+    descriptionAr: 'اللوحة المدمجة لتشغيل الشاشة، اللمس، الصوت الداخلي، والاتصال عبر كابل USB-C.',
     offsetZ: 0.0,
   },
   {
     id: 'shell',
     nameAr: 'الغلاف الخلفي المطبوع 3D',
-    spec: 'Matte Finish · 15° Ergonomic Tilt',
-    descriptionAr: 'طباعة صناعية مطفية عالية الكثافة مع فتحات تهوية خلفية مدروسة، منفذ USB-C غائر، وزاوية ميل 15° مثالية للعين.',
+    spec: 'Matte Finish · 15° Tilt',
+    descriptionAr: 'تصميم غلاف مطبوع ثلاثي الأبعاد بفتحات تهوية خلفية، منفذ USB-C، وزاوية ميل 15° مريحة للعين.',
     offsetZ: -0.58,
   },
   {
     id: 'stylus',
     nameAr: 'قلم اللمس الجانبي',
-    spec: 'Precision Clip-On Stylus',
-    descriptionAr: 'قلم لمس متوازن يثبت بمشبك جانبي مدمج في الهيكل للوصول السريع أثناء استخدام القوائم الدقيقة أو التأشير على المهام.',
+    spec: 'Clip-On Stylus',
+    descriptionAr: 'قلم لمس يُثبّت على جانب الهيكل للوصول السريع عند استخدام القوائم والتأشير على المهام.',
     offsetZ: 0.25,
   },
 ];
 
-export const INITIAL_REMAINING_UNITS = 7;
-export const TOTAL_FOUNDERS_UNITS = 20;
+// [TODO]: استبدل قيم الفئات السعرية أدناه قبل النشر النهائي
+export const PRICE_OPTIONS: PriceOption[] = [
+  { id: 'price-1', label: '[TODO] فئة السعر الأولى' },
+  { id: 'price-2', label: '[TODO] فئة السعر الثانية' },
+  { id: 'price-3', label: '[TODO] فئة السعر الثالثة' },
+  { id: 'wont-buy', label: 'لن أشتريه' },
+];
+
+export const FAQ_ITEMS: FaqItem[] = [
+  {
+    id: 'faq-1',
+    questionAr: 'هل تسجيل الاهتمام يعني الشراء أو دفع أي مبلغ؟',
+    answerAr: 'لا. التسجيل مجاني تماماً وهدفه قياس الاهتمام بالمنتج قبل التصنيع، دون أي دفع أو التزام.',
+  },
+  {
+    id: 'faq-2',
+    questionAr: 'هل الجهاز جاهز للبيع حالياً؟',
+    answerAr: 'المنتج قيد التطوير حالياً، والمجسم الموجود في الصفحة هو تصوّر ثلاثي الأبعاد للتصميم المتوقع.',
+  },
+  {
+    id: 'faq-3',
+    questionAr: 'ما نظام التشغيل المطلوب؟',
+    answerAr: 'يتطلب التطبيق المرافق (BuddyDeck) نظام ويندوز للربط والمزامنة عبر كابل USB-C.',
+  },
+  {
+    id: 'faq-4',
+    questionAr: 'ما السعر وموعد التوفر وطريقة الشحن؟',
+    answerAr: 'لم يُحدَّد السعر النهائي أو موعد التوفر أو تفاصيل الشحن بعد؛ سيتم تحديدها وإعلانها بعد مرحلة دراسة الاهتمام.',
+  },
+];
+
 export const WHATSAPP_NUMBER = '963967298904';
-export const RESERVATION_EMAIL = 'dahdoohsami@gmail.com';
+// [TODO]: استبدل هذا الرمز بالرمز البديل (random alias) الخاص بك من FormSubmit حتى لا يظهر بريدك في الكود
+export const FORMSUBMIT_ALIAS = '[TODO_FORMSUBMIT_ALIAS]';
+export const WHATSAPP_DEFAULT_URL = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+  'مرحباً، لدي استفسار بخصوص جهاز نواة · رفيقي V1.1.',
+)}`;

@@ -5,7 +5,7 @@ import {
   Globe,
   HelpCircle,
   Home,
-  ShoppingBag,
+  MessageSquareHeart,
   Volume2,
   VolumeX,
   X,
@@ -23,12 +23,12 @@ interface NavbarProps {
 }
 
 const NAV_ITEMS = [
-  { id: 'hero', label: 'الرئيسية واستوديو 3D', shortLabel: 'الرئيسية', icon: Home },
-  { id: 'worlds', label: 'لقطات حقيقية والعوالم الأربع', shortLabel: 'اللقطات والعوالم', icon: Globe },
-  { id: 'features', label: 'المميزات والترقيات V1.1', shortLabel: 'المميزات', icon: Cpu },
+  { id: 'hero', label: 'الرئيسية والتصوّر 3D', shortLabel: 'الرئيسية', icon: Home },
+  { id: 'worlds', label: 'الشاشات والعوالم الأربع', shortLabel: 'الشاشات والعوالم', icon: Globe },
+  { id: 'features', label: 'المميزات الأساسية', shortLabel: 'المميزات', icon: Cpu },
   { id: 'architecture', label: 'البنية الهندسية والأبعاد 3D', shortLabel: 'البنية الهندسية', icon: Box },
-  { id: 'how-it-works', label: 'كيف يعمل؟', shortLabel: 'كيف يعمل؟', icon: HelpCircle },
-  { id: 'preorder', label: 'التسجيل المسبق وحجز الدفعة الأولى', shortLabel: 'التسجيل المسبق', icon: ShoppingBag },
+  { id: 'faq', label: 'الأسئلة الشائعة', shortLabel: 'الأسئلة الشائعة', icon: HelpCircle },
+  { id: 'interest', label: 'سجّل اهتمامك', shortLabel: 'سجّل اهتمامك', icon: MessageSquareHeart },
 ];
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -53,7 +53,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             ? '#8664E2'
             : '#EE6094';
 
-  // Close drawer on Escape key
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setDrawerOpen(false);
@@ -62,7 +61,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Lock body scroll while drawer is open
   useEffect(() => {
     document.body.style.overflow = drawerOpen ? 'hidden' : '';
     return () => {
@@ -79,7 +77,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     <>
       <header className="fixed inset-x-0 top-0 z-50 px-3 pt-2.5 sm:px-6 sm:pt-3.5">
         <nav
-          className="mx-auto flex max-w-6xl items-center justify-between rounded-2xl border border-white/12 px-3.5 py-2 shadow-[0_18px_50px_-20px_rgba(0,0,0,0.9)] sm:px-5 sm:py-2.5"
+          className="mx-auto flex max-w-6xl items-center justify-between gap-2 rounded-2xl border border-white/12 px-3 py-2 shadow-[0_18px_50px_-20px_rgba(0,0,0,0.9)] sm:px-5 sm:py-2.5"
           style={{
             backgroundColor: 'rgba(8, 12, 20, 0.92)',
             backdropFilter: 'blur(18px)',
@@ -87,13 +85,13 @@ export const Navbar: React.FC<NavbarProps> = ({
           }}
         >
           {/* Right side (RTL start): Hamburger menu + Brand */}
-          <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setDrawerOpen((prev) => !prev)}
               aria-label={drawerOpen ? 'إغلاق القائمة' : 'فتح قائمة التنقل'}
               aria-expanded={drawerOpen}
-              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-white/12 bg-white/5 text-[#F5F2EA] transition hover:border-[#D6A24C]/60"
+              className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/12 bg-white/5 text-[#F5F2EA] transition hover:border-[#D6A24C]/60"
             >
               <span className="relative h-4 w-5">
                 <span
@@ -117,9 +115,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => handleLinkClick('hero')}
-              className="flex items-center gap-2.5 text-right focus:outline-none"
+              className="flex min-h-[44px] items-center gap-2 text-right focus:outline-none sm:gap-2.5"
             >
-              <span className="relative flex h-8 w-8 items-center justify-center rounded-xl border border-[#D6A24C]/45 bg-[#D6A24C]/12 sm:h-9 sm:w-9">
+              <span className="relative hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#D6A24C]/45 bg-[#D6A24C]/12 sm:flex">
                 <span className="h-3 w-3 rounded-[3px] border-2 border-[#F0C77B]" />
                 <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-[#14B8A6]" />
               </span>
@@ -127,7 +125,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="whitespace-nowrap text-sm font-black tracking-tight text-[#F5F2EA] sm:text-base">
                   نواة · رفيقي
                 </div>
-                <div className="font-mono-spec text-[10px] font-semibold text-[#F0C77B]">
+                <div className="font-mono-spec text-[11px] font-semibold text-[#F0C77B]">
                   NAWAH V1.1
                 </div>
               </div>
@@ -135,7 +133,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           {/* Desktop concise nav links */}
-          <div className="hidden items-center gap-5 text-xs font-bold lg:flex">
+          <div className="hidden items-center gap-5 text-sm font-bold lg:flex">
             {NAV_ITEMS.slice(0, 5).map((item) => {
               const active = activeSection === item.id;
               return (
@@ -143,8 +141,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => handleLinkClick(item.id)}
-                  className={`transition ${
-                    active ? 'text-[#F0C77B]' : 'text-[#94A3B8] hover:text-[#F5F2EA]'
+                  className={`min-h-[44px] px-1 transition ${
+                    active ? 'text-[#F0C77B]' : 'text-[#CBD5E1] hover:text-[#F5F2EA]'
                   }`}
                 >
                   {item.shortLabel}
@@ -153,14 +151,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             })}
           </div>
 
-          {/* Left side (RTL end): Compact integrated Rafiqi button + Sound mute + Reserve CTA */}
+          {/* Left side (RTL end): Compact companion button + Mute + CTA */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => handleLinkClick('hero')}
               title="العودة للتفاعل مع رفيقي ثلاثي الأبعاد"
               aria-label="العودة لرفيقي ثلاثي الأبعاد"
-              className="relative hidden h-9 w-9 items-center justify-center rounded-xl border border-white/12 bg-white/5 transition hover:border-[#D6A24C]/55 sm:flex"
+              className="relative hidden h-11 w-11 items-center justify-center rounded-xl border border-white/12 bg-white/5 transition hover:border-[#D6A24C]/55 sm:flex"
             >
               <svg viewBox="0 0 36 36" className="h-6 w-6">
                 <rect x="6" y="7" width="24" height="22" rx="6" fill="#18202E" stroke={companionDot} strokeWidth="2.2" />
@@ -183,17 +181,17 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={onToggleMute}
               aria-label={muted ? 'تشغيل صوت البيزو' : 'كتم صوت البيزو'}
               title={muted ? 'تشغيل صوت البيزو' : 'كتم صوت البيزو'}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/12 bg-white/5 text-[#E2E8F0] transition hover:border-[#D6A24C]/45 hover:text-[#F0C77B]"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/12 bg-white/5 text-[#E2E8F0] transition hover:border-[#D6A24C]/45 hover:text-[#F0C77B]"
             >
-              {muted ? <VolumeX className="h-4 w-4 text-[#F87171]" /> : <Volume2 className="h-4 w-4 text-[#14B8A6]" />}
+              {muted ? <VolumeX className="h-5 w-5 text-[#F87171]" /> : <Volume2 className="h-5 w-5 text-[#14B8A6]" />}
             </button>
 
             <button
               type="button"
-              onClick={() => handleLinkClick('preorder')}
-              className="brass-button whitespace-nowrap rounded-xl px-3 py-2 text-xs sm:px-4 sm:text-sm"
+              onClick={() => handleLinkClick('interest')}
+              className="brass-button min-h-[44px] whitespace-nowrap rounded-xl px-3.5 py-2 text-xs sm:px-4 sm:text-sm"
             >
-              احجز نسختك
+              سجّل اهتمامك
             </button>
           </div>
         </nav>
@@ -209,7 +207,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* RTL Glass Slide-Over Drawer from RIGHT */}
       <aside
-        className={`fixed inset-y-0 right-0 z-[60] flex w-[84vw] max-w-sm flex-col border-l border-white/12 p-6 shadow-2xl transition-transform duration-300 ease-out ${
+        className={`fixed inset-y-0 right-0 z-[60] flex w-[86vw] max-w-sm flex-col border-l border-white/12 p-6 shadow-2xl transition-transform duration-300 ease-out ${
           drawerOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
         style={{
@@ -222,13 +220,13 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="mb-8 flex items-center justify-between border-b border-white/10 pb-5">
           <div>
             <div className="text-lg font-black text-[#F5F2EA]">نواة · رفيقي V1.1</div>
-            <div className="text-xs text-[#94A3B8]">قائمة التنقل السريع</div>
+            <div className="text-sm text-[#94A3B8]">قائمة التنقل السريع</div>
           </div>
           <button
             type="button"
             onClick={() => setDrawerOpen(false)}
             aria-label="إغلاق القائمة الجانبية"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/12 bg-white/6 text-[#E2E8F0] transition hover:border-[#D6A24C]"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/12 bg-white/6 text-[#E2E8F0] transition hover:border-[#D6A24C]"
           >
             <X className="h-5 w-5" />
           </button>
@@ -243,7 +241,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => handleLinkClick(item.id)}
-                className={`flex items-center gap-3.5 rounded-2xl border px-4 py-3.5 text-right text-sm font-bold transition ${
+                className={`flex min-h-[52px] items-center gap-3.5 rounded-2xl border px-4 py-3 text-right text-sm font-bold transition sm:text-base ${
                   active
                     ? 'border-[#F0C77B]/55 bg-[#D6A24C]/16 text-[#F5F2EA]'
                     : 'border-white/5 bg-white/[0.03] text-[#CBD5E1] hover:border-white/15 hover:bg-white/[0.07]'
@@ -267,13 +265,13 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="mt-6 border-t border-white/10 pt-5">
           <button
             type="button"
-            onClick={() => handleLinkClick('preorder')}
-            className="brass-button w-full rounded-xl py-3.5 text-sm"
+            onClick={() => handleLinkClick('interest')}
+            className="brass-button min-h-[48px] w-full rounded-xl py-3 text-sm sm:text-base"
           >
-            احجز نسختك من الدفعة الأولى
+            سجّل اهتمامك (مجاني)
           </button>
-          <p className="mt-3 text-center text-[11px] text-[#64748B]">
-            الدفعة التأسيسية المحدودة · 20 قطعة مرقّمة
+          <p className="mt-3 text-center text-sm text-[#94A3B8]">
+            المنتج قيد التطوير · دون دفع أو التزام
           </p>
         </div>
       </aside>
