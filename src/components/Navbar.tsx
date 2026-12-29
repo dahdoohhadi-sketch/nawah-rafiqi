@@ -124,7 +124,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-[#14B8A6]" />
               </span>
               <div className="leading-tight">
-                <div className="text-sm font-black tracking-tight text-[#F5F2EA] sm:text-base">
+                <div className="whitespace-nowrap text-sm font-black tracking-tight text-[#F5F2EA] sm:text-base">
                   نواة · رفيقي
                 </div>
                 <div className="font-mono-spec text-[10px] font-semibold text-[#F0C77B]">
@@ -154,13 +154,13 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           {/* Left side (RTL end): Compact integrated Rafiqi button + Sound mute + Reserve CTA */}
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => handleLinkClick('hero')}
               title="العودة للتفاعل مع رفيقي ثلاثي الأبعاد"
               aria-label="العودة لرفيقي ثلاثي الأبعاد"
-              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-white/12 bg-white/5 transition hover:border-[#D6A24C]/55"
+              className="relative hidden h-9 w-9 items-center justify-center rounded-xl border border-white/12 bg-white/5 transition hover:border-[#D6A24C]/55 sm:flex"
             >
               <svg viewBox="0 0 36 36" className="h-6 w-6">
                 <rect x="6" y="7" width="24" height="22" rx="6" fill="#18202E" stroke={companionDot} strokeWidth="2.2" />
@@ -183,7 +183,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={onToggleMute}
               aria-label={muted ? 'تشغيل صوت البيزو' : 'كتم صوت البيزو'}
               title={muted ? 'تشغيل صوت البيزو' : 'كتم صوت البيزو'}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/12 bg-white/5 text-[#E2E8F0] transition hover:border-[#D6A24C]/45 hover:text-[#F0C77B]"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/12 bg-white/5 text-[#E2E8F0] transition hover:border-[#D6A24C]/45 hover:text-[#F0C77B]"
             >
               {muted ? <VolumeX className="h-4 w-4 text-[#F87171]" /> : <Volume2 className="h-4 w-4 text-[#14B8A6]" />}
             </button>
@@ -191,7 +191,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => handleLinkClick('preorder')}
-              className="brass-button rounded-xl px-3.5 py-2 text-xs sm:px-4 sm:text-sm"
+              className="brass-button whitespace-nowrap rounded-xl px-3 py-2 text-xs sm:px-4 sm:text-sm"
             >
               احجز نسختك
             </button>

@@ -323,7 +323,7 @@ export const PreOrderSection: React.FC<PreOrderSectionProps> = ({
                   value={quantity}
                   onChange={(e) => setQuantity(Math.max(1, Math.min(5, Number(e.target.value) || 1)))}
                   aria-label="كمية مخصصة"
-                  className="font-mono-spec w-14 rounded-lg border border-white/12 bg-white/5 px-2 py-2 text-center text-sm font-bold text-[#F5F2EA] outline-none focus:border-[#D6A24C]"
+                  className="font-mono-spec w-14 appearance-none rounded-lg border border-white/12 bg-white/5 px-2 py-2 text-center text-sm font-bold text-[#F5F2EA] outline-none focus:border-[#D6A24C] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 />
               </div>
             </div>
@@ -341,13 +341,13 @@ export const PreOrderSection: React.FC<PreOrderSectionProps> = ({
                         onSelectWorld(w.id);
                         piezo.playTick();
                       }}
-                      className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
+                      className={`flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2.5 text-[11px] font-bold transition sm:px-3 sm:text-xs ${
                         active
                           ? 'border-[#F0C77B] bg-white/12 text-[#F5F2EA]'
                           : 'border-white/10 bg-white/4 text-[#94A3B8] hover:border-white/25'
                       }`}
                     >
-                      <span className="truncate">{w.nameAr}</span>
+                      <span className="leading-tight">{w.id === 'pixel' ? 'الغرفة 8-bit' : w.nameAr}</span>
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: w.ambientHex }} />
                     </button>
                   );
