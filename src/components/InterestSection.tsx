@@ -300,6 +300,7 @@ export const InterestSection: React.FC<InterestSectionProps> = ({
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {PRICE_OPTIONS.map((opt) => {
                   const active = priceOption === opt.label;
+                  const isWontBuy = opt.id === 'wont-buy';
                   return (
                     <button
                       key={opt.id}
@@ -310,12 +311,14 @@ export const InterestSection: React.FC<InterestSectionProps> = ({
                         piezo.playTick();
                       }}
                       className={`flex min-h-[48px] items-center justify-between rounded-xl border px-4 py-3 text-right text-sm font-bold transition sm:text-base ${
+                        isWontBuy ? 'sm:col-span-2' : ''
+                      } ${
                         active
                           ? 'border-[#F0C77B] bg-[#D6A24C]/18 text-[#F5F2EA]'
                           : 'border-white/10 bg-white/4 text-[#CBD5E1] hover:border-white/25'
                       }`}
                     >
-                      <span>{opt.label}</span>
+                      <span className={isWontBuy ? '' : 'font-mono-spec'}>{opt.label}</span>
                       <span
                         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
                           active ? 'border-[#F0C77B] bg-[#D6A24C] text-[#090C12]' : 'border-white/25'

@@ -449,11 +449,11 @@ export const EXPLODED_LAYERS: ExplodedLayerInfo[] = [
   },
 ];
 
-// [TODO]: استبدل قيم الفئات السعرية أدناه قبل النشر النهائي
 export const PRICE_OPTIONS: PriceOption[] = [
-  { id: 'price-1', label: '[TODO] فئة السعر الأولى' },
-  { id: 'price-2', label: '[TODO] فئة السعر الثانية' },
-  { id: 'price-3', label: '[TODO] فئة السعر الثالثة' },
+  { id: 'price-39', label: '39$' },
+  { id: 'price-49', label: '49$' },
+  { id: 'price-59', label: '59$' },
+  { id: 'price-69', label: '69$' },
   { id: 'wont-buy', label: 'لن أشتريه' },
 ];
 
@@ -475,8 +475,8 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     id: 'faq-4',
-    questionAr: 'ما السعر وموعد التوفر وطريقة الشحن؟',
-    answerAr: 'لم يُحدَّد السعر النهائي أو موعد التوفر أو تفاصيل الشحن بعد؛ سيتم تحديدها وإعلانها بعد مرحلة دراسة الاهتمام.',
+    questionAr: 'ما موعد التوفر ومناطق الشحن؟',
+    answerAr: 'تُعلن لاحقاً.',
   },
 ];
 

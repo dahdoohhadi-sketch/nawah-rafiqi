@@ -8,6 +8,7 @@ import {
   Clock,
   Cpu,
   Download,
+  Gamepad2,
   Layers,
   MessageCircle,
   Minus,
@@ -20,6 +21,7 @@ import {
   Ruler,
   SkipBack,
   SkipForward,
+  Smartphone,
   Sparkles,
   Utensils,
   Volume2,
@@ -1251,6 +1253,26 @@ export function App() {
               <h3 className="text-lg font-black text-[#F5F2EA] sm:text-xl">تطبيق ويندوز المرافق</h3>
               <p className="mt-2 text-sm leading-relaxed text-[#CBD5E1] sm:text-base">
                 يتطلب ويندوز — تشغيل في الخلفية بجانب الساعة، واجهة تحكم عربية، ومزامنة سريعة.
+              </p>
+            </article>
+
+            <article className="bento-card glass-panel w-[84vw] max-w-sm shrink-0 snap-center rounded-3xl p-6 md:col-span-3 md:w-auto md:max-w-none md:p-7">
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl border border-[#38BDF8]/35 bg-[#38BDF8]/12 text-[#7DD3FC]">
+                <Gamepad2 className="h-5 w-5" />
+              </div>
+              <h3 className="text-lg font-black text-[#F5F2EA] sm:text-xl">مكتبة Steam</h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#CBD5E1] sm:text-base">
+                التفاصيل تُعلن لاحقاً.
+              </p>
+            </article>
+
+            <article className="bento-card glass-panel w-[84vw] max-w-sm shrink-0 snap-center rounded-3xl p-6 md:col-span-3 md:w-auto md:max-w-none md:p-7">
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl border border-[#D6A24C]/40 bg-[#D6A24C]/12 text-[#F0C77B]">
+                <Smartphone className="h-5 w-5" />
+              </div>
+              <h3 className="text-lg font-black text-[#F5F2EA] sm:text-xl">تطبيق الهاتف</h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#CBD5E1] sm:text-base">
+                التفاصيل تُعلن لاحقاً.
               </p>
             </article>
           </div>
