@@ -1,5 +1,5 @@
 import React, { Component, useImperativeHandle, useRef, useState } from 'react';
-import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
@@ -49,7 +49,8 @@ interface NawahSceneProps {
   pokeTrigger: number;
   feedTimestamp: number;
   bubbleText: string | null;
-  onPoke: (e: ThreeEvent<MouseEvent>) => void;
+  toastText?: string | null;
+  onScreenTap: (canvasX: number, canvasY: number) => void;
   onSelectLayer?: (id: string) => void;
   onZoomChange?: (percent: number) => void;
   cameraPreset?: 'hero' | 'exploded' | 'studio';
@@ -176,9 +177,10 @@ const SceneInner: React.FC<SceneInnerProps> = (props) => {
         showLayerCallouts={Boolean(props.showLayerCallouts)}
         pokeTrigger={props.pokeTrigger}
         feedTimestamp={props.feedTimestamp}
-        onPoke={props.onPoke}
+        onScreenTap={props.onScreenTap}
         onSelectLayer={props.onSelectLayer}
         bubbleText={props.bubbleText}
+        toastText={props.toastText}
       />
 
       {props.explodedAmount < 0.15 && props.environmentMode === 'desk' && (

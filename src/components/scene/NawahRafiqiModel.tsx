@@ -36,9 +36,10 @@ interface NawahRafiqiModelProps {
   showLayerCallouts: boolean;
   pokeTrigger: number;
   feedTimestamp: number;
-  onPoke: (e: ThreeEvent<MouseEvent>) => void;
+  onScreenTap: (canvasX: number, canvasY: number) => void;
   onSelectLayer?: (id: string) => void;
   bubbleText: string | null;
+  toastText?: string | null;
 }
 
 // Accurate real-world proportions: 96 mm x 66 mm x 38 mm at scale 1 unit = 40 mm
@@ -71,9 +72,10 @@ export const NawahRafiqiModel: React.FC<NawahRafiqiModelProps> = ({
   showLayerCallouts,
   pokeTrigger,
   feedTimestamp,
-  onPoke,
+  onScreenTap,
   onSelectLayer,
   bubbleText,
+  toastText,
 }) => {
   const rootRef = useRef<THREE.Group>(null);
   const bodySpringRef = useRef({ y: 0, vy: 0, scaleY: 1, vsy: 0 });
@@ -135,10 +137,12 @@ export const NawahRafiqiModel: React.FC<NawahRafiqiModelProps> = ({
   useEffect(() => {
     if (pokeTrigger !== lastPokeRef.current) {
       lastPokeRef.current = pokeTrigger;
-      bodySpringRef.current.vy = mood === 'angry' ? 1.6 : 2.9;
-      bodySpringRef.current.vsy = -1.6;
+      if (screenMode === 'face') {
+        bodySpringRef.current.vy = mood === 'angry' ? 1.6 : 2.9;
+        bodySpringRef.current.vsy = -1.6;
+      }
     }
-  }, [pokeTrigger, mood]);
+  }, [pokeTrigger, mood, screenMode]);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -184,8 +188,9 @@ export const NawahRafiqiModel: React.FC<NawahRafiqiModelProps> = ({
     sp.scaleY += sp.vsy * dt;
 
     if (rootRef.current) {
-      const angryShakeX = mood === 'angry' ? Math.sin(state.clock.elapsedTime * 48) * 0.032 : 0;
-      const angryShakeZ = mood === 'angry' ? Math.sin(state.clock.elapsedTime * 54) * 0.024 : 0;
+      const isFaceAngry = screenMode === 'face' && mood === 'angry';
+      const angryShakeX = isFaceAngry ? Math.sin(state.clock.elapsedTime * 48) * 0.032 : 0;
+      const angryShakeZ = isFaceAngry ? Math.sin(state.clock.elapsedTime * 54) * 0.024 : 0;
       const idleFloat = explodedAmount > 0.05 ? Math.sin(state.clock.elapsedTime * 1.1) * 0.025 : 0;
       rootRef.current.position.set(angryShakeX, sp.y + idleFloat, 0);
       rootRef.current.rotation.z = angryShakeZ;
@@ -235,20 +240,7 @@ export const NawahRafiqiModel: React.FC<NawahRafiqiModelProps> = ({
   return (
     <group ref={rootRef} name="nawah-rafiqi-root">
       {/* Main device body tilted 15° toward the viewer */}
-      <group
-        position={[0, 0.94, 0]}
-        rotation={[TILT_RAD, 0, 0]}
-        onClick={(e) => {
-          e.stopPropagation();
-          onPoke(e);
-        }}
-        onPointerOver={() => {
-          document.body.style.cursor = 'pointer';
-        }}
-        onPointerOut={() => {
-          document.body.style.cursor = 'auto';
-        }}
-      >
+      <group position={[0, 0.94, 0]} rotation={[TILT_RAD, 0, 0]}>
         {/* ---------------------------------------------------------------- */}
         {/* LAYER 1: REAR 3D-PRINTED MATTE SHELL                             */}
         {/* ---------------------------------------------------------------- */}
@@ -431,7 +423,23 @@ export const NawahRafiqiModel: React.FC<NawahRafiqiModelProps> = ({
 
           {/* Crisp Live 640x480 CanvasTexture plane clearly in front at z = 0.422 */}
           {/* ZERO glass, overlay, or brass mesh placed on top of this plane! */}
-          <mesh position={[0, 0, 0.422]} name="nawah-live-lcd">
+          <mesh
+            position={[0, 0, 0.422]}
+            name="nawah-live-lcd"
+            onClick={(e: ThreeEvent<MouseEvent>) => {
+              e.stopPropagation();
+              if (!e.uv) return;
+              const cx = Math.max(0, Math.min(640, e.uv.x * 640));
+              const cy = Math.max(0, Math.min(480, (1 - e.uv.y) * 480));
+              onScreenTap(cx, cy);
+            }}
+            onPointerOver={() => {
+              document.body.style.cursor = 'pointer';
+            }}
+            onPointerOut={() => {
+              document.body.style.cursor = 'auto';
+            }}
+          >
             <planeGeometry args={[SCREEN_W, SCREEN_H]} />
             <meshBasicMaterial map={screenTexture} toneMapped={false} />
           </mesh>
@@ -586,11 +594,19 @@ export const NawahRafiqiModel: React.FC<NawahRafiqiModelProps> = ({
           )}
         </group>
 
-        {/* Speech bubble anchored gracefully above the device when poked or fed */}
-        {bubbleText && explodedAmount < 0.2 && (
-          <Html position={[0, 1.18, 0.45]} center distanceFactor={5.8} style={{ pointerEvents: 'none' }}>
-            <div className="animate-bubble-pop whitespace-nowrap rounded-2xl border border-[#F0C77B]/45 bg-[#0B1019]/92 px-4 py-1.5 text-sm font-bold text-[#F5F2EA] shadow-2xl backdrop-blur-md">
+        {/* Face-only speech bubble when poked or fed */}
+        {screenMode === 'face' && bubbleText && explodedAmount < 0.2 && (
+          <Html position={[0, 1.12, 0.45]} center style={{ pointerEvents: 'none' }}>
+            <div className="animate-bubble-pop whitespace-nowrap rounded-2xl border border-[#F0C77B]/45 bg-[#0B1019]/92 px-3.5 py-1 text-xs font-bold text-[#F5F2EA] shadow-2xl backdrop-blur-md">
               {bubbleText}
+            </div>
+          </Html>
+        )}
+        {/* Non-emotional command toast for Deck / Media / Tasks interactions */}
+        {screenMode !== 'face' && toastText && explodedAmount < 0.2 && (
+          <Html position={[0, 1.1, 0.45]} center style={{ pointerEvents: 'none' }}>
+            <div className="animate-bubble-pop whitespace-nowrap rounded-xl border border-[#14B8A6]/55 bg-[#09111B]/95 px-3.5 py-1 text-xs font-bold text-[#5EEAD4] shadow-xl backdrop-blur-md">
+              {toastText}
             </div>
           </Html>
         )}

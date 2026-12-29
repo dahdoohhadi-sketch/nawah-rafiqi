@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { Check, Copy, MessageCircle, ShieldCheck, Sparkles } from 'lucide-react';
+import { Check, Copy, Loader2, MailCheck, MessageCircle, ShieldCheck, Sparkles } from 'lucide-react';
 import {
   ENCLOSURES,
   INITIAL_REMAINING_UNITS,
+  RESERVATION_EMAIL,
   TOTAL_FOUNDERS_UNITS,
+  WHATSAPP_NUMBER,
   WORLDS,
   type EnclosureId,
   type ReservationRecord,
@@ -27,7 +29,10 @@ export const PreOrderSection: React.FC<PreOrderSectionProps> = ({
   const [name, setName] = useState('');
   const [contact, setContact] = useState('');
   const [city, setCity] = useState('');
+  const [quantity, setQuantity] = useState(1);
+  const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [remaining, setRemaining] = useState(INITIAL_REMAINING_UNITS);
   const [reservation, setReservation] = useState<ReservationRecord | null>(null);
   const [copied, setCopied] = useState(false);
@@ -35,14 +40,16 @@ export const PreOrderSection: React.FC<PreOrderSectionProps> = ({
   const reservedCount = TOTAL_FOUNDERS_UNITS - remaining;
   const fillPct = Math.round((reservedCount / TOTAL_FOUNDERS_UNITS) * 100);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+
     if (name.trim().length < 2) {
       setError('يرجى إدخال اسمك الكامل لتأكيد أولوية الحجز.');
       return;
     }
-    if (contact.trim().length < 5) {
-      setError('يرجى إدخال رقم واتساب أو بريد إلكتروني صحيح للتواصل.');
+    if (contact.trim().length < 6) {
+      setError('يرجى إدخال رقم واتساب أو هاتف صحيح للتواصل.');
       return;
     }
     if (city.trim().length < 2) {
@@ -51,9 +58,67 @@ export const PreOrderSection: React.FC<PreOrderSectionProps> = ({
     }
 
     setError(null);
-    // Slot 14 corresponds to NAWAH-F01-014 when 7 of 20 remain (20 - 7 + 1 = 14)
+    setSubmitting(true);
+
     const slotNumber = Math.min(TOTAL_FOUNDERS_UNITS, TOTAL_FOUNDERS_UNITS - remaining + 1);
     const code = `NAWAH-F01-${String(slotNumber).padStart(3, '0')}`;
+    const enc = ENCLOSURES.find((item) => item.id === selectedEnclosure)!;
+    const wld = WORLDS.find((item) => item.id === selectedWorld)!;
+
+    const cleanNotes = notes.trim() || 'لا توجد ملاحظات إضافية';
+
+    const whatsappText = [
+      'مرحباً فريق نواة، أود تأكيد حجزي المسبق لجهاز *نواة · رفيقي V1.1*:',
+      `• رقم الحجز (Founders Pass): ${code}`,
+      `• الاسم: ${name.trim()}`,
+      `• رقم الهاتف / واتساب: ${contact.trim()}`,
+      `• المدينة / الدولة: ${city.trim()}`,
+      `• لون الغلاف: ${enc.nameAr}`,
+      `• العالم المفضل: ${wld.nameAr}`,
+      `• الكمية: ${quantity}`,
+      `• ملاحظات: ${cleanNotes}`,
+    ].join('\n');
+
+    const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(whatsappText)}`;
+
+    // 1) Send instant background email via FormSubmit AJAX endpoint
+    let emailSent = false;
+    let emailMessage = 'تم تسجيل حجزك بنجاح وإرسال إشعار البريد الإلكتروني إلى فريق نواة.';
+    try {
+      const resp = await fetch(`https://formsubmit.co/ajax/${RESERVATION_EMAIL}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          _subject: 'حجز مسبق جديد — نواة · رفيقي V1.1',
+          _template: 'table',
+          _captcha: 'false',
+          'رقم الحجز (Founders Pass ID)': code,
+          'اسم العميل': name.trim(),
+          'رقم الواتساب / الهاتف': contact.trim(),
+          'المدينة / الدولة': city.trim(),
+          'لون الغلاف المختار': enc.nameAr,
+          'العالم المفضل': wld.nameAr,
+          'الكمية': String(quantity),
+          'الملاحظات': cleanNotes,
+        }),
+      });
+      if (resp.ok) {
+        const data = (await resp.json().catch(() => null)) as { success?: string | boolean; message?: string } | null;
+        if (data?.success === 'true' || data?.success === true || resp.status === 200) {
+          emailSent = true;
+          if (data?.message && /confirm|activate/i.test(data.message)) {
+            emailMessage = 'تم إرسال طلب الحجز! (ملاحظة لصاحب الموقع: فعّل رابط التفعيل المرسل مرة واحدة من FormSubmit إلى dahdoohsami@gmail.com).';
+          }
+        }
+      } else {
+        emailMessage = 'تم حفظ بطاقة الحجز هنا بنجاح؛ لإتمام وصول التفاصيل فوراً اضغط زر واتساب الأخضر بالأسفل.';
+      }
+    } catch {
+      emailMessage = 'تم إنشاء بطاقة الحجز هنا؛ تعذر الإرسال التلقائي للبريد من الشبكة الحالية — اضغط زر واتساب الأخضر بالأسفل لإرسالها فوراً.';
+    }
 
     setReservation({
       name: name.trim(),
@@ -61,11 +126,26 @@ export const PreOrderSection: React.FC<PreOrderSectionProps> = ({
       city: city.trim(),
       enclosure: selectedEnclosure,
       world: selectedWorld,
+      quantity,
+      notes: cleanNotes,
       code,
       slotNumber,
+      emailSent,
+      emailMessage,
+      whatsappUrl,
     });
-    setRemaining((prev) => Math.max(1, prev - 1));
+    setRemaining((prev) => Math.max(1, prev - quantity));
+    setSubmitting(false);
     piezo.playSuccess();
+
+    // 2) Auto-open WhatsApp confirmation safely in a new tab when email succeeds
+    if (emailSent) {
+      try {
+        window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+      } catch {
+        // Popup blocked on mobile — prominent green button is always visible inside card
+      }
+    }
   };
 
   const handleCopy = async () => {
@@ -73,7 +153,6 @@ export const PreOrderSection: React.FC<PreOrderSectionProps> = ({
     try {
       await navigator.clipboard.writeText(reservation.code);
     } catch {
-      // Fallback for restricted clipboard contexts
       const input = document.createElement('input');
       input.value = reservation.code;
       document.body.appendChild(input);
@@ -89,29 +168,23 @@ export const PreOrderSection: React.FC<PreOrderSectionProps> = ({
   const enclosureInfo = ENCLOSURES.find((item) => item.id === (reservation?.enclosure ?? selectedEnclosure))!;
   const worldInfo = WORLDS.find((item) => item.id === (reservation?.world ?? selectedWorld))!;
 
-  const whatsappUrl = reservation
-    ? `https://wa.me/?text=${encodeURIComponent(
-        `مرحباً فريق نواة، أود تأكيد حجزي في الدفعة التأسيسية لـ "نواة · رفيقي V1.1":\nرقم الأولوية: ${reservation.code}\nالاسم: ${reservation.name}\nالمدينة: ${reservation.city}\nالغلاف: ${enclosureInfo.nameAr}\nالعالم المفضل: ${worldInfo.nameAr}`,
-      )}`
-    : '#';
-
   return (
-    <section id="preorder" className="relative mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:py-28">
-      <div className="mb-12 text-center">
-        <p className="font-mono-spec mb-3 text-xs font-semibold tracking-[0.22em] text-[#F0C77B]">
+    <section id="preorder" className="scroll-section relative mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
+      <div className="mb-10 text-center">
+        <p className="font-mono-spec mb-2.5 text-xs font-semibold tracking-[0.22em] text-[#F0C77B]">
           FOUNDERS BATCH · EDITION 01
         </p>
         <h2 className="text-3xl font-black tracking-tight text-[#F5F2EA] sm:text-5xl">
           التسجيل المسبق للدفعة التأسيسية
         </h2>
-        <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-[#94A3B8]">
+        <p className="mx-auto mt-3.5 max-w-2xl text-sm leading-relaxed text-[#94A3B8] sm:text-base">
           دفعة محدودة ومرقّمة من <span className="font-bold text-[#F5F2EA]">20 قطعة فقط</span> تُصنع وتُختبر يدوياً.
-          التسجيل مجاني تماماً ولا يتطلب دفع أي مبلغ الآن.
+          التسجيل مجاني ويصلك إشعار التأكيد عبر البريد الإلكتروني والواتساب مباشرة.
         </p>
       </div>
 
       {/* Live remaining stock counter bar */}
-      <div className="glass-panel mx-auto mb-10 max-w-3xl rounded-2xl p-5 sm:p-6">
+      <div className="glass-panel mx-auto mb-8 max-w-3xl rounded-2xl p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#D6A24C]/40 bg-[#D6A24C]/12 text-[#F0C77B]">
@@ -143,12 +216,12 @@ export const PreOrderSection: React.FC<PreOrderSectionProps> = ({
       {!reservation ? (
         <form
           onSubmit={handleSubmit}
-          className="glass-panel mx-auto max-w-3xl rounded-3xl p-6 sm:p-8 lg:p-10"
+          className="glass-panel mx-auto max-w-3xl rounded-3xl p-5 sm:p-8 lg:p-10"
           noValidate
         >
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
             <div className="sm:col-span-2">
-              <label htmlFor="preorder-name" className="mb-2 block text-sm font-bold text-[#E2E8F0]">
+              <label htmlFor="preorder-name" className="mb-1.5 block text-sm font-bold text-[#E2E8F0]">
                 الاسم الكامل
               </label>
               <input
@@ -157,27 +230,27 @@ export const PreOrderSection: React.FC<PreOrderSectionProps> = ({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="مثال: أحمد العلي"
-                className="w-full rounded-xl border border-white/12 bg-[#070B12]/70 px-4 py-3 text-sm text-[#F5F2EA] placeholder:text-[#64748B] outline-none transition focus:border-[#D6A24C]"
+                className="w-full rounded-xl border border-white/12 bg-[#070B12]/75 px-4 py-3 text-sm text-[#F5F2EA] placeholder:text-[#64748B] outline-none transition focus:border-[#D6A24C]"
               />
             </div>
 
             <div>
-              <label htmlFor="preorder-contact" className="mb-2 block text-sm font-bold text-[#E2E8F0]">
-                واتساب أو البريد الإلكتروني
+              <label htmlFor="preorder-contact" className="mb-1.5 block text-sm font-bold text-[#E2E8F0]">
+                رقم الواتساب / الهاتف
               </label>
               <input
                 id="preorder-contact"
-                type="text"
+                type="tel"
                 value={contact}
                 onChange={(e) => setContact(e.target.value)}
-                placeholder="+963 ... أو name@email.com"
+                placeholder="+963 9XX XXX XXX"
                 dir="ltr"
-                className="w-full rounded-xl border border-white/12 bg-[#070B12]/70 px-4 py-3 text-right text-sm text-[#F5F2EA] placeholder:text-[#64748B] outline-none transition focus:border-[#D6A24C]"
+                className="w-full rounded-xl border border-white/12 bg-[#070B12]/75 px-4 py-3 text-right text-sm text-[#F5F2EA] placeholder:text-[#64748B] outline-none transition focus:border-[#D6A24C]"
               />
             </div>
 
             <div>
-              <label htmlFor="preorder-city" className="mb-2 block text-sm font-bold text-[#E2E8F0]">
+              <label htmlFor="preorder-city" className="mb-1.5 block text-sm font-bold text-[#E2E8F0]">
                 المدينة / الدولة
               </label>
               <input
@@ -186,12 +259,12 @@ export const PreOrderSection: React.FC<PreOrderSectionProps> = ({
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 placeholder="مثال: حلب، دمشق، الرياض، دبي"
-                className="w-full rounded-xl border border-white/12 bg-[#070B12]/70 px-4 py-3 text-sm text-[#F5F2EA] placeholder:text-[#64748B] outline-none transition focus:border-[#D6A24C]"
+                className="w-full rounded-xl border border-white/12 bg-[#070B12]/75 px-4 py-3 text-sm text-[#F5F2EA] placeholder:text-[#64748B] outline-none transition focus:border-[#D6A24C]"
               />
             </div>
 
             <div>
-              <span className="mb-2 block text-sm font-bold text-[#E2E8F0]">لون الغلاف المفضل</span>
+              <span className="mb-1.5 block text-sm font-bold text-[#E2E8F0]">لون الغلاف المختار</span>
               <div className="grid grid-cols-3 gap-2">
                 {ENCLOSURES.map((enc) => {
                   const active = enc.id === selectedEnclosure;
@@ -221,8 +294,43 @@ export const PreOrderSection: React.FC<PreOrderSectionProps> = ({
             </div>
 
             <div>
-              <span className="mb-2 block text-sm font-bold text-[#E2E8F0]">العالم المفضل عند التشغيل</span>
-              <div className="grid grid-cols-2 gap-2">
+              <label htmlFor="preorder-qty" className="mb-1.5 block text-sm font-bold text-[#E2E8F0]">
+                الكمية المطلوبة
+              </label>
+              <div className="flex items-center gap-2 rounded-xl border border-white/12 bg-[#070B12]/75 p-2">
+                {[1, 2, 3].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => {
+                      setQuantity(n);
+                      piezo.playTick();
+                    }}
+                    className={`font-mono-spec flex-1 rounded-lg py-2 text-sm font-bold transition ${
+                      quantity === n
+                        ? 'bg-[#D6A24C] text-[#090C12]'
+                        : 'bg-white/5 text-[#CBD5E1] hover:bg-white/10'
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
+                <input
+                  id="preorder-qty"
+                  type="number"
+                  min={1}
+                  max={5}
+                  value={quantity}
+                  onChange={(e) => setQuantity(Math.max(1, Math.min(5, Number(e.target.value) || 1)))}
+                  aria-label="كمية مخصصة"
+                  className="font-mono-spec w-14 rounded-lg border border-white/12 bg-white/5 px-2 py-2 text-center text-sm font-bold text-[#F5F2EA] outline-none focus:border-[#D6A24C]"
+                />
+              </div>
+            </div>
+
+            <div className="sm:col-span-2">
+              <span className="mb-1.5 block text-sm font-bold text-[#E2E8F0]">العالم المفضل عند التشغيل</span>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {WORLDS.map((w) => {
                   const active = w.id === selectedWorld;
                   return (
@@ -233,9 +341,9 @@ export const PreOrderSection: React.FC<PreOrderSectionProps> = ({
                         onSelectWorld(w.id);
                         piezo.playTick();
                       }}
-                      className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                      className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
                         active
-                          ? 'border-[#F0C77B] bg-white/10 text-[#F5F2EA]'
+                          ? 'border-[#F0C77B] bg-white/12 text-[#F5F2EA]'
                           : 'border-white/10 bg-white/4 text-[#94A3B8] hover:border-white/25'
                       }`}
                     >
@@ -246,6 +354,20 @@ export const PreOrderSection: React.FC<PreOrderSectionProps> = ({
                 })}
               </div>
             </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor="preorder-notes" className="mb-1.5 block text-sm font-bold text-[#E2E8F0]">
+                ملاحظات إضافية <span className="text-xs font-normal text-[#64748B]">(اختياري)</span>
+              </label>
+              <textarea
+                id="preorder-notes"
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="مثال: اسم مخصص على البطاقة أو استفسار عن الشحن..."
+                className="w-full resize-none rounded-xl border border-white/12 bg-[#070B12]/75 px-4 py-2.5 text-sm text-[#F5F2EA] placeholder:text-[#64748B] outline-none transition focus:border-[#D6A24C]"
+              />
+            </div>
           </div>
 
           {error && (
@@ -254,20 +376,31 @@ export const PreOrderSection: React.FC<PreOrderSectionProps> = ({
             </p>
           )}
 
-          <div className="mt-7 flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
+          <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
             <div className="flex items-center gap-2 text-xs text-[#94A3B8]">
-              <ShieldCheck className="h-4 w-4 text-[#14B8A6]" />
-              <span>حجز مجاني بدون بطاقة · يمكنك تعديل اختيارك عند التأكيد</span>
+              <ShieldCheck className="h-4 w-4 shrink-0 text-[#14B8A6]" />
+              <span>إشعار فوري عبر البريد الإلكتروني + فتح رسالة واتساب جاهزة</span>
             </div>
-            <button type="submit" className="brass-button w-full rounded-xl px-8 py-3.5 text-sm sm:w-auto sm:text-base">
-              إصدار بطاقة الحجز التأسيسية
+            <button
+              type="submit"
+              disabled={submitting}
+              className="brass-button flex w-full items-center justify-center gap-2 rounded-xl px-8 py-3.5 text-sm disabled:opacity-75 sm:w-auto sm:text-base"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>جارٍ تسجيل حجزك...</span>
+                </>
+              ) : (
+                <span>تأكيد الحجز</span>
+              )}
             </button>
           </div>
         </form>
       ) : (
         /* Metallic Foil Founders Reservation Pass */
-        <div className="pass-card-bg mx-auto max-w-2xl overflow-hidden rounded-3xl p-6 sm:p-9">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-6">
+        <div className="pass-card-bg mx-auto max-w-2xl overflow-hidden rounded-3xl p-5 sm:p-9">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-5">
             <div>
               <div className="font-mono-spec text-[11px] font-bold tracking-[0.2em] text-[#F0C77B]">
                 FOUNDERS RESERVATION PASS
@@ -284,7 +417,18 @@ export const PreOrderSection: React.FC<PreOrderSectionProps> = ({
             </span>
           </div>
 
-          <div className="my-6 flex flex-col items-center justify-between gap-4 rounded-2xl border border-[#D6A24C]/35 bg-[#070A10]/70 p-5 sm:flex-row">
+          <div
+            className={`mt-4 flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold leading-relaxed ${
+              reservation.emailSent
+                ? 'border-[#14B8A6]/40 bg-[#14B8A6]/12 text-[#99F6E4]'
+                : 'border-[#F0C77B]/40 bg-[#D6A24C]/12 text-[#FDE68A]'
+            }`}
+          >
+            <MailCheck className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{reservation.emailMessage}</span>
+          </div>
+
+          <div className="my-5 flex flex-col items-center justify-between gap-4 rounded-2xl border border-[#D6A24C]/35 bg-[#070A10]/70 p-5 sm:flex-row">
             <div>
               <div className="text-xs font-semibold text-[#94A3B8]">رقم الأولوية الفريد</div>
               <div className="font-mono-spec mt-1 text-2xl font-black tracking-wider text-[#F0C77B] sm:text-3xl">
@@ -303,39 +447,39 @@ export const PreOrderSection: React.FC<PreOrderSectionProps> = ({
 
           <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             <div className="rounded-xl border border-white/8 bg-white/4 p-3">
-              <div className="text-[11px] text-[#94A3B8]">الغلاف المختار</div>
+              <div className="text-[11px] text-[#94A3B8]">الغلاف</div>
               <div className="mt-1 font-bold text-[#F5F2EA]">{enclosureInfo.nameAr}</div>
             </div>
             <div className="rounded-xl border border-white/8 bg-white/4 p-3">
-              <div className="text-[11px] text-[#94A3B8]">العالم المفضل</div>
+              <div className="text-[11px] text-[#94A3B8]">العالم</div>
               <div className="mt-1 font-bold text-[#F5F2EA]">{worldInfo.nameAr}</div>
+            </div>
+            <div className="rounded-xl border border-white/8 bg-white/4 p-3">
+              <div className="text-[11px] text-[#94A3B8]">الكمية</div>
+              <div className="font-mono-spec mt-1 font-bold text-[#F5F2EA]">{reservation.quantity} pcs</div>
             </div>
             <div className="rounded-xl border border-white/8 bg-white/4 p-3">
               <div className="text-[11px] text-[#94A3B8]">المدينة</div>
               <div className="mt-1 font-bold text-[#F5F2EA]">{reservation.city}</div>
             </div>
-            <div className="rounded-xl border border-white/8 bg-white/4 p-3">
-              <div className="text-[11px] text-[#94A3B8]">ترتيب الدفعة</div>
-              <div className="font-mono-spec mt-1 font-bold text-[#F0C77B]">#{reservation.slotNumber} / 20</div>
-            </div>
           </div>
 
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <a
-              href={whatsappUrl}
+              href={reservation.whatsappUrl}
               target="_blank"
-              rel="noreferrer"
-              className="brass-button flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm"
+              rel="noopener noreferrer"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#22C55E] px-5 py-3.5 text-sm font-black text-[#052E16] shadow-[0_12px_28px_-10px_rgba(34,197,94,0.65)] transition hover:bg-[#16A34A] hover:text-white"
             >
-              <MessageCircle className="h-4 w-4" />
-              <span>تأكيد مباشر عبر واتساب</span>
+              <MessageCircle className="h-5 w-5" />
+              <span>إرسال تأكيد الحجز عبر واتساب الآن</span>
             </a>
             <button
               type="button"
               onClick={() => setReservation(null)}
               className="rounded-xl border border-white/14 bg-white/5 px-5 py-3.5 text-sm font-bold text-[#E2E8F0] transition hover:border-white/30"
             >
-              تعديل بيانات الحجز
+              تعديل الحجز
             </button>
           </div>
         </div>

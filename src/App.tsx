@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   Cpu,
+  Download,
   Layers,
   Minus,
   MonitorSmartphone,
@@ -46,7 +47,7 @@ import { piezo } from './audio/piezoAudio';
 import { NawahScene, type NawahSceneHandle } from './components/scene/NawahScene';
 import { Navbar } from './components/Navbar';
 import { WorldPreviewCanvas } from './components/WorldPreviewCanvas';
-import { FloatingMascot } from './components/FloatingMascot';
+import { RealGallerySection } from './components/RealGallerySection';
 import { PreOrderSection } from './components/PreOrderSection';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -61,25 +62,29 @@ interface FloatingBurst {
   color: string;
 }
 
+const SECTION_IDS = ['hero', 'worlds', 'features', 'architecture', 'how-it-works', 'preorder'];
+
 export function App() {
   // Core hardware & display state
   const [enclosureId, setEnclosureId] = useState<EnclosureId>('obsidian');
   const [worldId, setWorldId] = useState<WorldId>('arabic');
   const [pixelPet, setPixelPet] = useState<PixelPetId>('fox');
-  const [screenMode, setScreenMode] = useState<ScreenMode>('buddy');
+  const [screenMode, setScreenMode] = useState<ScreenMode>('face');
   const [environmentMode, setEnvironmentMode] = useState<EnvironmentMode>('desk');
   const [showPhoneComparison, setShowPhoneComparison] = useState(false);
 
-  // Audio state
+  // Audio & Scroll Spy
   const [muted, setMuted] = useState(false);
+  const [activeSection, setActiveSection] = useState('hero');
 
-  // Companion mood, poke combo, XP, speech bubble
+  // Companion mood, poke combo, XP, speech bubble (strictly isolated to screenMode === 'face')
   const [mood, setMood] = useState<MoodState>('happy');
   const [pokeCombo, setPokeCombo] = useState(0);
   const [pokeTrigger, setPokeTrigger] = useState(0);
   const [xp, setXp] = useState(64);
   const [level, setLevel] = useState(30);
   const [bubbleText, setBubbleText] = useState<string | null>(null);
+  const [toastText, setToastText] = useState<string | null>(null);
   const [feedTimestamp, setFeedTimestamp] = useState(0);
   const [bursts, setBursts] = useState<FloatingBurst[]>([]);
 
@@ -87,7 +92,7 @@ export function App() {
   const [zoomPct, setZoomPct] = useState(100);
   const heroSceneRef = useRef<NawahSceneHandle>(null);
 
-  // Stream Deck state
+  // Stream Deck state (2 pages per app)
   const [deckApp, setDeckApp] = useState<DeckAppId>('vscode');
   const [deckPage, setDeckPage] = useState(0);
   const [deckFlashIndex, setDeckFlashIndex] = useState<number | null>(null);
@@ -107,10 +112,10 @@ export function App() {
     trackIndex: 0,
   });
 
-  // Working Pomodoro timer state
+  // Working Pomodoro timer state (starts ready at 25:00 matching firmware feel!)
   const [pomo, setPomo] = useState<PomoState>({
-    running: true,
-    secondsLeft: 25 * 60 - 42,
+    running: false,
+    secondsLeft: 25 * 60,
     totalSeconds: 25 * 60,
     phase: 'focus',
   });
@@ -122,10 +127,11 @@ export function App() {
   const explodedSectionRef = useRef<HTMLElement>(null);
   const featuresRef = useRef<HTMLElement>(null);
 
-  // Timers for poke mood recovery
+  // Timers
   const angryTimerRef = useRef<number | null>(null);
   const boredTimerRef = useRef<number | null>(null);
   const bubbleTimerRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const loveResetTimerRef = useRef<number | null>(null);
 
   const currentEnclosure = useMemo(
@@ -137,16 +143,74 @@ export function App() {
     [worldId],
   );
 
-  // Ambient glow color reacts to mood (angry overrides to crimson red!) and selected world
-  const ambientColor = mood === 'angry' ? '#EF4444' : currentWorld.ambientHex;
-  const ambientSecondary = mood === 'angry' ? '#F97316' : currentWorld.ambientSecondaryHex;
-  const ledColor = mood === 'angry' ? '#EF4444' : mood === 'love' ? '#FB7185' : currentWorld.ledHex;
+  // CRITICAL ISOLATION: Red angry LED/ambient/keyboard ONLY applies when screenMode === 'face' AND mood === 'angry'
+  const isFaceAngry = screenMode === 'face' && mood === 'angry';
+  const isFaceLove = screenMode === 'face' && mood === 'love';
+  const ambientColor = isFaceAngry ? '#EF4444' : currentWorld.ambientHex;
+  const ambientSecondary = isFaceAngry ? '#F97316' : currentWorld.ambientSecondaryHex;
+  const ledColor = isFaceAngry ? '#EF4444' : isFaceLove ? '#FB7185' : currentWorld.ledHex;
 
-  // Apply CSS custom properties for reactive ambient glow
   useEffect(() => {
     document.documentElement.style.setProperty('--ambient-color', ambientColor);
     document.documentElement.style.setProperty('--ambient-secondary', ambientSecondary);
   }, [ambientColor, ambientSecondary]);
+
+  const clearMoodTimers = useCallback(() => {
+    if (angryTimerRef.current) window.clearTimeout(angryTimerRef.current);
+    if (boredTimerRef.current) window.clearTimeout(boredTimerRef.current);
+    if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
+    if (loveResetTimerRef.current) window.clearTimeout(loveResetTimerRef.current);
+  }, []);
+
+  const showBubble = useCallback((text: string, durationMs = 2100) => {
+    setBubbleText(text);
+    if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
+    bubbleTimerRef.current = window.setTimeout(() => setBubbleText(null), durationMs);
+  }, []);
+
+  const showToast = useCallback((text: string, durationMs = 1650) => {
+    setToastText(text);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToastText(null), durationMs);
+  }, []);
+
+  // Safe mode switcher: IMMEDIATELY clears any anger, hearts, shake, bubbles, or red state when leaving 'face'
+  const switchScreenMode = useCallback(
+    (nextMode: ScreenMode) => {
+      if (nextMode !== 'face') {
+        clearMoodTimers();
+        setMood('happy');
+        setPokeCombo(0);
+        setBubbleText(null);
+        setBursts([]);
+      }
+      setToastText(null);
+      setScreenMode(nextMode);
+      piezo.playTick();
+    },
+    [clearMoodTimers],
+  );
+
+  // Active Scroll Spy via IntersectionObserver
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible[0]?.target.id) {
+          setActiveSection(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-25% 0px -45% 0px', threshold: [0.1, 0.25, 0.5] },
+    );
+
+    SECTION_IDS.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, []);
 
   // Real-time Pomodoro tick + media progress tick
   useEffect(() => {
@@ -187,15 +251,15 @@ export function App() {
 
       if (featuresRef.current) {
         gsap.from('.bento-card', {
-          y: 28,
+          y: 22,
           opacity: 0,
-          duration: 0.72,
-          stagger: 0.09,
+          duration: 0.65,
+          stagger: 0.08,
           ease: 'power3.out',
           clearProps: 'transform',
           scrollTrigger: {
             trigger: featuresRef.current,
-            start: 'top 78%',
+            start: 'top 80%',
             once: true,
           },
         });
@@ -205,26 +269,13 @@ export function App() {
     return () => ctx.revert();
   }, []);
 
-  const clearMoodTimers = () => {
-    if (angryTimerRef.current) window.clearTimeout(angryTimerRef.current);
-    if (boredTimerRef.current) window.clearTimeout(boredTimerRef.current);
-    if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
-    if (loveResetTimerRef.current) window.clearTimeout(loveResetTimerRef.current);
-  };
-
-  const showBubble = (text: string, durationMs = 2100) => {
-    setBubbleText(text);
-    if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
-    bubbleTimerRef.current = window.setTimeout(() => setBubbleText(null), durationMs);
-  };
-
-  const spawnBursts = (symbol: string, color: string, count = 5) => {
+  const spawnBursts = useCallback((symbol: string, color: string, count = 5) => {
     const now = Date.now();
     const items: FloatingBurst[] = Array.from({ length: count }).map((_, i) => ({
       id: now + i + Math.random(),
       symbol,
       x: 42 + Math.random() * 16,
-      y: 36 + Math.random() * 12,
+      y: 34 + Math.random() * 12,
       tx: (Math.random() - 0.5) * 60,
       tx2: (Math.random() - 0.5) * 140,
       color,
@@ -234,10 +285,10 @@ export function App() {
       const ids = new Set(items.map((it) => it.id));
       setBursts((prev) => prev.filter((b) => !ids.has(b.id)));
     }, 1500);
-  };
+  }, []);
 
-  // Interactive 3D Poke Raycast Handler: 1-5 = love + jump + hearts + XP; 6th = angry 5s -> bored -> happy
-  const handlePoke = useCallback(() => {
+  // Emotional poke reaction (called ONLY from upper half of 'face' screen!)
+  const triggerFacePoke = useCallback(() => {
     setPokeTrigger((c) => c + 1);
     const nextCombo = pokeCombo >= 6 ? 1 : pokeCombo + 1;
 
@@ -249,7 +300,6 @@ export function App() {
       spawnBursts('💢', '#EF4444', 5);
       piezo.playAngry();
 
-      // After 5 seconds of anger -> bored -> back to happy
       angryTimerRef.current = window.setTimeout(() => {
         setMood('bored');
         setPokeCombo(0);
@@ -259,10 +309,7 @@ export function App() {
         }, 3200);
       }, 5000);
     } else {
-      if (angryTimerRef.current) window.clearTimeout(angryTimerRef.current);
-      if (boredTimerRef.current) window.clearTimeout(boredTimerRef.current);
-      if (loveResetTimerRef.current) window.clearTimeout(loveResetTimerRef.current);
-
+      clearMoodTimers();
       setPokeCombo(nextCombo);
       setMood('love');
       setXp((prev) => {
@@ -288,12 +335,156 @@ export function App() {
         setMood('happy');
       }, 2800);
     }
-  }, [pokeCombo]);
+  }, [clearMoodTimers, pokeCombo, showBubble, spawnBursts]);
+
+  const handleToggleTask = useCallback((id: string) => {
+    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
+    piezo.playTick();
+  }, []);
+
+  const handleDeckPress = useCallback(
+    (idx: number) => {
+      const btn = DECK_PROFILES[deckApp].pages[deckPage % 2][idx];
+      if (!btn) return;
+      setDeckFlashIndex(idx);
+      showToast(`${btn.shortcut} · تم تنفيذ: ${btn.label}`);
+      piezo.playDeckKey();
+      window.setTimeout(() => setDeckFlashIndex(null), 260);
+    },
+    [deckApp, deckPage, showToast],
+  );
+
+  const handleCycleTrack = useCallback((dir: 1 | -1) => {
+    setMedia((prev) => {
+      const nextIdx = (prev.trackIndex + dir + TRACKS.length) % TRACKS.length;
+      return {
+        ...prev,
+        trackIndex: nextIdx,
+        title: TRACKS[nextIdx].title,
+        artist: TRACKS[nextIdx].artist,
+        progress: 0.08,
+        playing: true,
+      };
+    });
+    piezo.playTick();
+  }, []);
+
+  // CRITICAL: Exact UV-mapped 640x480 touchscreen tap dispatcher isolated per screen!
+  const handleScreenTap = useCallback(
+    (cx: number, cy: number) => {
+      if (screenMode === 'face') {
+        // Upper half (0..280) => companion face poke reaction
+        if (cy < 280) {
+          triggerFacePoke();
+          return;
+        }
+        // Lower 5 capsule pill buttons row (y = 398..474)
+        if (cy >= 398) {
+          const idx = cx < 130 ? 0 : cx < 256 ? 1 : cx < 382 ? 2 : cx < 508 ? 3 : 4;
+          if (idx === 0) {
+            setPomo((p) => ({ ...p, running: !p.running }));
+            piezo.playTick();
+          } else if (idx === 1) {
+            setPomo({ running: false, secondsLeft: 25 * 60, totalSeconds: 25 * 60, phase: 'focus' });
+            piezo.playTick();
+          } else if (idx === 2) {
+            document.getElementById('real-gallery')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            piezo.playTick();
+          } else if (idx === 3) {
+            switchScreenMode('tasks');
+          } else {
+            switchScreenMode('deck');
+          }
+        }
+        return;
+      }
+
+      if (screenMode === 'tasks') {
+        // 4 interactive task rows: y = 136 + i*72 (height 60)
+        if (cy >= 136 && cy <= 416) {
+          const rowIdx = Math.floor((cy - 136) / 72);
+          const task = tasks[rowIdx];
+          if (task) {
+            handleToggleTask(task.id);
+          }
+        }
+        return;
+      }
+
+      if (screenMode === 'deck') {
+        // Side arrows for switching Page 1 <-> Page 2
+        if (cy >= 200 && cy <= 310 && cx <= 56) {
+          setDeckPage((p) => (p === 0 ? 1 : 0));
+          showToast('تم التبديل إلى صفحة أخرى');
+          piezo.playTick();
+          return;
+        }
+        if (cy >= 200 && cy <= 310 && cx >= 584) {
+          setDeckPage((p) => (p === 0 ? 1 : 0));
+          showToast('تم التبديل إلى صفحة أخرى');
+          piezo.playTick();
+          return;
+        }
+        // 3x2 grid of keys: startX=64, startY=92, kw=158, kh=148, gap=19
+        const col = Math.floor((cx - 64) / 177);
+        const row = Math.floor((cy - 92) / 167);
+        if (col >= 0 && col < 3 && row >= 0 && row < 2) {
+          const idx = row * 3 + col;
+          handleDeckPress(idx);
+        }
+        return;
+      }
+
+      if (screenMode === 'media') {
+        // Top-left mute chip
+        if (cy < 70 && cx < 175) {
+          setMedia((m) => {
+            const nextMuted = !m.muted;
+            showToast(nextMuted ? 'تم كتم الصوت' : 'تم إلغاء الكتم');
+            return { ...m, muted: nextMuted };
+          });
+          piezo.playTick();
+          return;
+        }
+        // 5 transport buttons row (y = 280..388)
+        if (cy >= 280 && cy <= 388) {
+          if (cx < 156) {
+            setMedia((m) => {
+              const v = Math.max(0, m.volume - 10);
+              showToast(`خفض الصوت: ${v}%`);
+              return { ...m, volume: v, muted: false };
+            });
+            piezo.playTick();
+          } else if (cx < 268) {
+            handleCycleTrack(-1);
+            showToast('المقطع السابق');
+          } else if (cx < 394) {
+            setMedia((m) => {
+              showToast(!m.playing ? 'تشغيل الوسائط' : 'إيقاف مؤقت');
+              return { ...m, playing: !m.playing };
+            });
+            piezo.playTick();
+          } else if (cx < 504) {
+            handleCycleTrack(1);
+            showToast('المقطع التالي');
+          } else {
+            setMedia((m) => {
+              const v = Math.min(100, m.volume + 10);
+              showToast(`رفع الصوت: ${v}%`);
+              return { ...m, volume: v, muted: false };
+            });
+            piezo.playTick();
+          }
+        }
+      }
+    },
+    [handleCycleTrack, handleDeckPress, handleToggleTask, screenMode, showToast, switchScreenMode, tasks, triggerFacePoke],
+  );
 
   const handleFeed = () => {
     clearMoodTimers();
     setPokeCombo(0);
-    setScreenMode('buddy');
+    setScreenMode('face');
     setMood('eating');
     setFeedTimestamp(Date.now());
     setXp((prev) => {
@@ -313,17 +504,17 @@ export function App() {
     }, 2400);
   };
 
-  const handleSelectWorld = (id: WorldId, scrollToStudio = false) => {
+  const handleSelectWorld = (id: WorldId, scrollToHero = false) => {
     setWorldId(id);
-    setScreenMode('buddy');
-    if (mood === 'angry') {
-      clearMoodTimers();
-      setMood('happy');
-      setPokeCombo(0);
-    }
+    clearMoodTimers();
+    setMood('happy');
+    setPokeCombo(0);
+    setBubbleText(null);
+    setBursts([]);
+    setScreenMode('face');
     piezo.playSwitchWorld();
-    if (scrollToStudio) {
-      document.getElementById('studio')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (scrollToHero) {
+      document.getElementById('hero')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
@@ -338,33 +529,8 @@ export function App() {
     document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const handleDeckPress = (idx: number) => {
-    setDeckFlashIndex(idx);
-    piezo.playDeckKey();
-    window.setTimeout(() => setDeckFlashIndex(null), 260);
-  };
-
-  const handleToggleTask = (id: string) => {
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
-    piezo.playTick();
-  };
-
-  const handleCycleTrack = (dir: 1 | -1) => {
-    setMedia((prev) => {
-      const nextIdx = (prev.trackIndex + dir + TRACKS.length) % TRACKS.length;
-      return {
-        ...prev,
-        trackIndex: nextIdx,
-        title: TRACKS[nextIdx].title,
-        artist: TRACKS[nextIdx].artist,
-        progress: 0.08,
-        playing: true,
-      };
-    });
-    piezo.playTick();
-  };
-
   const effectiveExplode = manualExplode ?? explodedAmount;
+  const activeDeckButtons = DECK_PROFILES[deckApp].pages[deckPage % 2];
 
   return (
     <div className="surface-grain relative min-h-screen overflow-x-hidden bg-[#070A10] text-[#F5F2EA]">
@@ -382,47 +548,36 @@ export function App() {
         style={{ backgroundColor: ambientColor }}
       />
 
-      <Navbar muted={muted} onToggleMute={handleToggleMute} onNavigate={handleNavigate} />
+      <Navbar
+        muted={muted}
+        onToggleMute={handleToggleMute}
+        onNavigate={handleNavigate}
+        activeSection={activeSection}
+        world={worldId}
+        mood={mood}
+        screenMode={screenMode}
+      />
 
       <main className="relative z-10">
         {/* ================================================================ */}
         {/* SECTION 1: HERO + INTERACTIVE 3D STUDIO                          */}
         {/* ================================================================ */}
-        <section id="studio" className="mx-auto max-w-6xl px-4 pb-16 pt-24 sm:px-6 sm:pt-28 lg:pb-24">
-          <div className="mb-6 flex flex-col items-center text-center sm:mb-8">
+        <section id="hero" className="scroll-section mx-auto max-w-6xl px-4 pb-14 pt-24 sm:px-6 sm:pt-28 lg:pb-20">
+          <div className="mb-5 flex flex-col items-center text-center sm:mb-7">
             <h1 className="max-w-4xl text-4xl font-black leading-[1.15] tracking-tight text-[#F5F2EA] sm:text-5xl lg:text-6xl">
               نواة · رفيقي <span className="font-mono-spec text-[#F0C77B]">V1.1</span>
             </h1>
-            <p className="mt-3 max-w-2xl text-base leading-relaxed text-[#94A3B8] sm:text-lg">
-              رفيق مكتبك الذكي بتصميم صناعي فاخر — شاشة لمس <span className="font-mono-spec text-[#F5F2EA]">2.8&quot;</span> حيّة،
-              أربعة عوالم تفاعلية، ستريم ديك ذكي، ومواقيت الصلاة عبر كابل <span className="font-mono-spec text-[#F5F2EA]">USB-C</span> واحد.
+            <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-[#94A3B8] sm:text-lg">
+              رفيق مكتبك الذكي بتصميم صناعي فاخر — شاشة لمس <span className="font-mono-spec text-[#F5F2EA]">2.8&quot;</span> حية،
+              أربعة عوالم مطابقة للفيرموير الحقيقي، ستريم ديك تفاعلي، ومواقيت الصلاة عبر كابل{' '}
+              <span className="font-mono-spec text-[#F5F2EA]">USB-C</span> واحد.
             </p>
           </div>
 
-          {/* 3D Interactive Studio Viewport */}
+          {/* 3D Interactive Studio Viewport (NO overlapping floating badge above the device screen!) */}
           <div className="glass-panel relative overflow-hidden rounded-[28px] border border-white/10">
-            {/* Subtle top HUD status strip inside viewport */}
-            <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 py-3 sm:px-5">
-              <div className="glass-pill pointer-events-auto flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold">
-                <span
-                  className="h-2.5 w-2.5 rounded-full transition-colors duration-300"
-                  style={{ backgroundColor: ledColor, boxShadow: `0 0 10px ${ledColor}` }}
-                />
-                <span className="text-[#F5F2EA]">
-                  {mood === 'angry'
-                    ? 'غاضب! أطعمه ليهدأ'
-                    : mood === 'love'
-                      ? 'سعيد · تفاعل مباشر'
-                      : mood === 'bored'
-                        ? 'يشعر بالملل'
-                        : mood === 'eating'
-                          ? `يتناول ${currentWorld.snackNameAr}`
-                          : currentWorld.nameAr}
-                </span>
-                <span className="font-mono-spec text-[11px] text-[#94A3B8]">LV{level}</span>
-              </div>
-
-              {/* Environment toggle + Phone 6.1" size compare */}
+            {/* Environment toggle cleanly tucked at top-left corner */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-end gap-1.5 px-3.5 py-3 sm:px-5">
               <div className="pointer-events-auto flex items-center gap-1.5">
                 <button
                   type="button"
@@ -435,12 +590,12 @@ export function App() {
                   {environmentMode === 'desk' ? (
                     <>
                       <Ruler className="h-3.5 w-3.5 text-[#F0C77B]" />
-                      <span className="hidden sm:inline">استوديو القياسات</span>
+                      <span>استوديو القياسات</span>
                     </>
                   ) : (
                     <>
                       <Layers className="h-3.5 w-3.5 text-[#14B8A6]" />
-                      <span className="hidden sm:inline">بيئة المكتب</span>
+                      <span>بيئة المكتب</span>
                     </>
                   )}
                 </button>
@@ -465,7 +620,7 @@ export function App() {
             </div>
 
             {/* 3D Canvas Container */}
-            <div className="relative h-[430px] w-full sm:h-[520px] lg:h-[560px]">
+            <div className="relative h-[400px] w-full sm:h-[500px] lg:h-[550px]">
               <NawahScene
                 ref={heroSceneRef}
                 enclosure={currentEnclosure}
@@ -489,39 +644,48 @@ export function App() {
                 pokeTrigger={pokeTrigger}
                 feedTimestamp={feedTimestamp}
                 bubbleText={bubbleText}
-                onPoke={handlePoke}
+                toastText={toastText}
+                onScreenTap={handleScreenTap}
                 onZoomChange={setZoomPct}
                 cameraPreset={environmentMode === 'studio' ? 'studio' : 'hero'}
               />
 
-              {/* Floating hearts / anger burst particles above 3D canvas */}
-              <div className="pointer-events-none absolute inset-0 overflow-hidden">
-                {bursts.map((b) => (
-                  <span
-                    key={b.id}
-                    className="animate-heart-rise absolute text-2xl font-black drop-shadow-lg"
-                    style={
-                      {
-                        left: `${b.x}%`,
-                        top: `${b.y}%`,
-                        color: b.color,
-                        '--tx': `${b.tx}px`,
-                        '--tx2': `${b.tx2}px`,
-                      } as React.CSSProperties
-                    }
-                  >
-                    {b.symbol}
-                  </span>
-                ))}
-              </div>
+              {/* Floating hearts / anger burst particles ONLY in face mode */}
+              {screenMode === 'face' && (
+                <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                  {bursts.map((b) => (
+                    <span
+                      key={b.id}
+                      className="animate-heart-rise absolute text-2xl font-black drop-shadow-lg"
+                      style={
+                        {
+                          left: `${b.x}%`,
+                          top: `${b.y}%`,
+                          color: b.color,
+                          '--tx': `${b.tx}px`,
+                          '--tx2': `${b.tx2}px`,
+                        } as React.CSSProperties
+                      }
+                    >
+                      {b.symbol}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {/* Bottom Zoom Controls & Poke Hint HUD */}
-            <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex items-center justify-between px-4 sm:px-5">
-              <div className="glass-pill hidden items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#94A3B8] sm:flex">
-                <span>اسحب للتدوير 360°</span>
-                <span className="text-white/20">•</span>
-                <span>انقر على الجهاز لملاطفة رفيقي ({Math.min(pokeCombo, 6)}/6)</span>
+            {/* Bottom Zoom Controls & Context-Aware Interaction Hint HUD */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex items-center justify-between px-3.5 sm:px-5">
+              <div className="glass-pill hidden items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#CBD5E1] sm:flex">
+                {screenMode === 'face' ? (
+                  <span>انقر على وجه رفيقي للتفاعل ({Math.min(pokeCombo, 6)}/6) · أو على أزرار الشريط السفلي</span>
+                ) : screenMode === 'tasks' ? (
+                  <span>انقر مباشرة على أي مهمة فوق الشاشة للتأشير عليها ✓</span>
+                ) : screenMode === 'deck' ? (
+                  <span>انقر على أي زر في الشاشة أو على السهمين لتقليب الصفحات</span>
+                ) : (
+                  <span>انقر على أزرار التحكم بالصوت والتشغيل مباشرة فوق الشاشة</span>
+                )}
               </div>
 
               <div className="glass-pill pointer-events-auto mr-auto flex items-center gap-1 rounded-full p-1">
@@ -558,11 +722,11 @@ export function App() {
 
           {/* Compact Glassmorphic Studio Control Dock */}
           <div className="glass-panel mt-4 rounded-3xl p-4 sm:p-5">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
               {/* Screen Mode Selector */}
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:items-center">
                 {[
-                  { id: 'buddy' as ScreenMode, label: 'الرفيق والبومودورو' },
+                  { id: 'face' as ScreenMode, label: 'الرفيق والبومودورو' },
                   { id: 'deck' as ScreenMode, label: 'ستريم ديك' },
                   { id: 'tasks' as ScreenMode, label: 'مهام اليوم' },
                   { id: 'media' as ScreenMode, label: 'الوسائط' },
@@ -572,10 +736,7 @@ export function App() {
                     <button
                       key={tab.id}
                       type="button"
-                      onClick={() => {
-                        setScreenMode(tab.id);
-                        piezo.playTick();
-                      }}
+                      onClick={() => switchScreenMode(tab.id)}
                       className={`rounded-xl px-3.5 py-2 text-xs font-bold transition sm:text-sm ${
                         active
                           ? 'bg-[#D6A24C] text-[#090C12] shadow-md shadow-[#D6A24C]/25'
@@ -589,8 +750,8 @@ export function App() {
               </div>
 
               {/* Enclosure Finishes + Feed Button */}
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/4 px-2 py-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-start">
+                <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/4 px-2 py-1.5">
                   {ENCLOSURES.map((enc) => {
                     const active = enc.id === enclosureId;
                     return (
@@ -619,7 +780,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={handleFeed}
-                  className="flex items-center gap-2 rounded-xl border border-[#14B8A6]/45 bg-[#14B8A6]/15 px-4 py-2 text-xs font-extrabold text-[#5EEAD4] transition hover:bg-[#14B8A6]/25 sm:text-sm"
+                  className="flex items-center gap-2 rounded-xl border border-[#14B8A6]/45 bg-[#14B8A6]/15 px-3.5 py-2 text-xs font-extrabold text-[#5EEAD4] transition hover:bg-[#14B8A6]/25 sm:text-sm"
                 >
                   <Utensils className="h-4 w-4" />
                   <span>إطعام رفيقي {currentWorld.snackEmoji}</span>
@@ -628,11 +789,11 @@ export function App() {
             </div>
 
             {/* Contextual Sub-Controls Synced Live with the 3D LCD Screen */}
-            <div className="mt-4 border-t border-white/8 pt-4">
-              {screenMode === 'buddy' && (
+            <div className="mt-4 border-t border-white/8 pt-3.5">
+              {screenMode === 'face' && (
                 <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold text-[#94A3B8]">العالم:</span>
+                  <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 md:flex-wrap md:pb-0">
+                    <span className="shrink-0 text-xs font-bold text-[#94A3B8]">العالم:</span>
                     {WORLDS.map((w) => {
                       const active = w.id === worldId;
                       return (
@@ -640,7 +801,7 @@ export function App() {
                           key={w.id}
                           type="button"
                           onClick={() => handleSelectWorld(w.id)}
-                          className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                          className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
                             active
                               ? 'border-[#F0C77B]/70 bg-white/12 text-[#F5F2EA]'
                               : 'border-white/8 bg-white/4 text-[#94A3B8] hover:border-white/20'
@@ -664,7 +825,7 @@ export function App() {
                               setPixelPet(pet.id);
                               piezo.playTick();
                             }}
-                            className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                            className={`rounded-lg px-2 py-1 text-xs font-bold transition ${
                               pixelPet === pet.id
                                 ? 'bg-[#F97316]/25 text-[#FDBA74]'
                                 : 'text-[#94A3B8] hover:text-[#F5F2EA]'
@@ -685,7 +846,7 @@ export function App() {
                       className="flex items-center gap-1.5 rounded-xl border border-white/12 bg-white/6 px-3 py-1.5 text-xs font-bold text-[#F5F2EA] hover:border-[#D6A24C]/50"
                     >
                       {pomo.running ? <Pause className="h-3.5 w-3.5 text-[#F0C77B]" /> : <Play className="h-3.5 w-3.5 text-[#14B8A6]" />}
-                      <span>بومودورو</span>
+                      <span>{pomo.running ? 'إيقاف المؤقت' : 'تشغيل البومودورو'}</span>
                     </button>
                   </div>
                 </div>
@@ -694,7 +855,7 @@ export function App() {
               {screenMode === 'deck' && (
                 <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold text-[#94A3B8]">جرّب التبديل التلقائي حسب البرنامج:</span>
+                    <span className="text-xs font-bold text-[#94A3B8]">التطبيق النشط:</span>
                     {(['chrome', 'vscode', 'premiere'] as DeckAppId[]).map((app) => {
                       const prof = DECK_PROFILES[app];
                       const active = deckApp === app;
@@ -704,10 +865,11 @@ export function App() {
                           type="button"
                           onClick={() => {
                             setDeckApp(app);
-                            setDeckPage(app === 'chrome' ? 0 : app === 'vscode' ? 1 : 2);
+                            setDeckPage(0);
+                            showToast(`تم التحويل التلقائي إلى ${prof.name}`);
                             piezo.playSwitchWorld();
                           }}
-                          className={`font-mono-spec rounded-xl border px-3.5 py-1.5 text-xs font-bold transition ${
+                          className={`font-mono-spec rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
                             active
                               ? 'border-white/50 bg-white/14 text-[#F5F2EA]'
                               : 'border-white/10 bg-white/4 text-[#94A3B8] hover:text-[#F5F2EA]'
@@ -717,9 +879,19 @@ export function App() {
                         </button>
                       );
                     })}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeckPage((p) => (p === 0 ? 1 : 0));
+                        piezo.playTick();
+                      }}
+                      className="rounded-xl border border-[#D6A24C]/40 bg-[#D6A24C]/12 px-3 py-1.5 text-xs font-bold text-[#F0C77B]"
+                    >
+                      صفحة {deckPage + 1}/2
+                    </button>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {DECK_PROFILES[deckApp].buttons.slice(0, 4).map((btn, idx) => (
+                    {activeDeckButtons.slice(0, 4).map((btn, idx) => (
                       <button
                         key={btn.id}
                         type="button"
@@ -742,7 +914,7 @@ export function App() {
                       onClick={() => handleToggleTask(task.id)}
                       className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-right text-xs font-bold transition ${
                         task.done
-                          ? 'border-[#14B8A6]/45 bg-[#14B8A6]/12 text-[#94A3B8] line-through'
+                          ? 'border-[#14B8A6]/45 bg-[#14B8A6]/12 text-[#5EEAD4] line-through'
                           : 'border-white/10 bg-white/4 text-[#F5F2EA] hover:border-white/25'
                       }`}
                     >
@@ -765,7 +937,10 @@ export function App() {
                   <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setMedia((m) => ({ ...m, volume: Math.max(0, m.volume - 10), muted: false }))}
+                      onClick={() => {
+                        setMedia((m) => ({ ...m, volume: Math.max(0, m.volume - 10), muted: false }));
+                        piezo.playTick();
+                      }}
                       className="rounded-lg border border-white/10 bg-white/6 px-2.5 py-1.5 text-xs font-bold hover:border-white/25"
                     >
                       <Minus className="h-3.5 w-3.5" />
@@ -796,7 +971,10 @@ export function App() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setMedia((m) => ({ ...m, volume: Math.min(100, m.volume + 10), muted: false }))}
+                      onClick={() => {
+                        setMedia((m) => ({ ...m, volume: Math.min(100, m.volume + 10), muted: false }));
+                        piezo.playTick();
+                      }}
                       className="rounded-lg border border-white/10 bg-white/6 px-2.5 py-1.5 text-xs font-bold hover:border-white/25"
                     >
                       <Plus className="h-3.5 w-3.5" />
@@ -835,10 +1013,13 @@ export function App() {
         </section>
 
         {/* ================================================================ */}
-        {/* SECTION 2: THE 4 LIVE INTERACTIVE WORLDS                         */}
+        {/* SECTION 2: REAL PHOTOS GALLERY + THE 4 LIVE INTERACTIVE WORLDS   */}
         {/* ================================================================ */}
-        <section id="worlds" className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:py-24">
-          <div className="mb-12 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <section id="worlds" className="scroll-section mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-22">
+          {/* Authentic Real Hardware Photo Gallery */}
+          <RealGallerySection />
+
+          <div className="mb-8 flex flex-col justify-between gap-3 md:flex-row md:items-end">
             <div>
               <p className="font-mono-spec mb-2 text-xs font-semibold tracking-[0.22em] text-[#F0C77B]">
                 FOUR LIVING WORLDS
@@ -847,12 +1028,13 @@ export function App() {
                 أربعة عوالم حيّة على مكتبك
               </h2>
             </div>
-            <p className="max-w-md text-sm leading-relaxed text-[#94A3B8] sm:text-base">
-              انقر على أي عالم ليقفز مباشرة إلى شاشة المجسم ثلاثي الأبعاد ويغيّر إضاءة الصفحة وألوان الـ LED المحيطية تلقائياً.
+            <p className="max-w-md text-xs leading-relaxed text-[#94A3B8] sm:text-sm">
+              اسحب أفقياً على الجوال أو انقر على أي عالم ليقفز مباشرة إلى شاشة المجسم ثلاثي الأبعاد بنفس رسوم فيرموير V1.1.
             </p>
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Horizontal snap carousel on mobile, 4-col grid on desktop */}
+          <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4">
             {WORLDS.map((w) => {
               const isSelected = w.id === worldId;
               return (
@@ -860,26 +1042,20 @@ export function App() {
                   key={w.id}
                   type="button"
                   onClick={() => handleSelectWorld(w.id, true)}
-                  className={`glass-panel group flex flex-col overflow-hidden rounded-3xl text-right transition duration-300 hover:-translate-y-1.5 ${
+                  className={`glass-panel group flex w-[82vw] max-w-[320px] shrink-0 snap-center flex-col overflow-hidden rounded-3xl text-right transition duration-300 hover:-translate-y-1.5 sm:w-auto sm:max-w-none ${
                     isSelected ? 'border-[#F0C77B]/65 shadow-[0_0_40px_-14px_rgba(214,162,76,0.5)]' : 'hover:border-white/20'
                   }`}
                 >
                   <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#0A0E17]">
                     <WorldPreviewCanvas world={w.id} pixelPet={pixelPet} />
-                    <div
-                      className="pointer-events-none absolute inset-x-0 bottom-0 h-14"
-                      style={{
-                        background: 'linear-gradient(180deg, transparent 0%, rgba(11,15,24,0.88) 100%)',
-                      }}
-                    />
-                    <span className="absolute right-3 top-3 rounded-full border border-white/15 bg-[#090D16]/75 px-2.5 py-0.5 text-[10px] font-bold text-[#F5F2EA] backdrop-blur-md">
+                    <span className="absolute right-2.5 top-2.5 rounded-full border border-white/15 bg-[#090D16]/78 px-2.5 py-0.5 text-[10px] font-bold text-[#F5F2EA] backdrop-blur-md">
                       {w.snackEmoji} {w.snackNameAr}
                     </span>
                   </div>
 
-                  <div className="flex flex-1 flex-col p-5">
+                  <div className="flex flex-1 flex-col p-4 sm:p-5">
                     <div className="mb-1 flex items-center justify-between gap-2">
-                      <h3 className="text-lg font-black text-[#F5F2EA]">{w.nameAr}</h3>
+                      <h3 className="text-base font-black text-[#F5F2EA] sm:text-lg">{w.nameAr}</h3>
                       <span
                         className="h-2.5 w-2.5 shrink-0 rounded-full"
                         style={{ backgroundColor: w.ambientHex, boxShadow: `0 0 10px ${w.ambientHex}` }}
@@ -898,85 +1074,71 @@ export function App() {
         </section>
 
         {/* ================================================================ */}
-        {/* SECTION 3: COMMERCIAL V1.1 FEATURES BENTO GRID                   */}
+        {/* SECTION 3: COMMERCIAL V1.1 FEATURES BENTO (Carousel on Mobile!)  */}
         {/* ================================================================ */}
-        <section id="features" ref={featuresRef} className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:py-24">
-          <div className="mb-12 text-center">
+        <section id="features" ref={featuresRef} className="scroll-section mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-22">
+          <div className="mb-10 text-center">
             <p className="font-mono-spec mb-2 text-xs font-semibold tracking-[0.22em] text-[#14B8A6]">
               COMMERCIAL EDITION V1.1
             </p>
             <h2 className="text-3xl font-black tracking-tight text-[#F5F2EA] sm:text-4xl lg:text-5xl">
               مصمم للاستخدام اليومي الاحترافي
             </h2>
+            <p className="mt-2 text-xs text-[#94A3B8] md:hidden">اسحب أفقياً لاستعراض المزايا</p>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-6">
-            {/* Large Bento Card 1 */}
-            <article className="bento-card glass-panel rounded-3xl p-7 md:col-span-4">
-              <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-2xl border border-[#38BDF8]/35 bg-[#38BDF8]/12 text-[#38BDF8]">
+          <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-6 md:overflow-visible md:px-0 md:pb-0">
+            <article className="bento-card glass-panel w-[84vw] max-w-sm shrink-0 snap-center rounded-3xl p-6 md:col-span-4 md:w-auto md:max-w-none md:p-7">
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl border border-[#38BDF8]/35 bg-[#38BDF8]/12 text-[#38BDF8]">
                 <Cpu className="h-5 w-5" />
               </div>
-              <h3 className="text-2xl font-black text-[#F5F2EA]">التبديل التلقائي لـ Stream Deck</h3>
-              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-[#94A3B8] sm:text-base">
+              <h3 className="text-xl font-black text-[#F5F2EA] sm:text-2xl">التبديل التلقائي لـ Stream Deck</h3>
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#94A3B8] sm:text-base">
                 يتعرّف جهاز <span className="text-[#F5F2EA]">نواة · رفيقي</span> تلقائياً على النافذة النشطة على ويندوز
                 ويبدّل أزراره الستة بين <span className="font-mono-spec text-[#E2E8F0]">Chrome</span> و
                 <span className="font-mono-spec text-[#E2E8F0]"> VS Code</span> و
-                <span className="font-mono-spec text-[#E2E8F0]"> Premiere</span> في أقل من لحظة — مع دعم العربية الكاملة
-                على الشاشة عبر بروتوكول USB فائق الاستقرار.
+                <span className="font-mono-spec text-[#E2E8F0]"> Premiere</span> عبر بروتوكول USB فائق الاستقرار.
               </p>
-              <div className="mt-5 flex flex-wrap gap-2">
-                {['Chrome', 'VS Code', 'Premiere', 'Base64 USB 115200'].map((tag) => (
-                  <span
-                    key={tag}
-                    className="font-mono-spec rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-semibold text-[#CBD5E1]"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
             </article>
 
-            {/* Bento Card 2 */}
-            <article className="bento-card glass-panel rounded-3xl p-7 md:col-span-2">
-              <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-2xl border border-red-400/35 bg-red-500/12 text-red-300">
+            <article className="bento-card glass-panel w-[84vw] max-w-sm shrink-0 snap-center rounded-3xl p-6 md:col-span-2 md:w-auto md:max-w-none md:p-7">
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl border border-red-400/35 bg-red-500/12 text-red-300">
                 <VolumeX className="h-5 w-5" />
               </div>
-              <h3 className="text-xl font-black text-[#F5F2EA]">الوضع الصامت للمكتب</h3>
+              <h3 className="text-lg font-black text-[#F5F2EA] sm:text-xl">الوضع الصامت للمكتب</h3>
               <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">
                 كتم فوري لنغمات اللمس وتنبيهات البيزو بلمسة واحدة أثناء الاجتماعات أو العمل الليلي الهادئ، مع تعتيم تلقائي للشاشة.
               </p>
             </article>
 
-            {/* Bento Card 3 */}
-            <article className="bento-card glass-panel rounded-3xl p-7 md:col-span-2">
-              <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-2xl border border-[#D6A24C]/40 bg-[#D6A24C]/12 text-[#F0C77B]">
+            <article className="bento-card glass-panel w-[84vw] max-w-sm shrink-0 snap-center rounded-3xl p-6 md:col-span-2 md:w-auto md:max-w-none md:p-7">
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl border border-[#D6A24C]/40 bg-[#D6A24C]/12 text-[#F0C77B]">
                 <Clock className="h-5 w-5" />
               </div>
-              <h3 className="text-xl font-black text-[#F5F2EA]">مواقيت الصلاة والبومودورو</h3>
+              <h3 className="text-lg font-black text-[#F5F2EA] sm:text-xl">مواقيت الصلاة والبومودورو</h3>
               <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">
-                عرض دائم لموعد الصلاة القادمة وساعة أذان رقمية دقيقة بجانب مؤقت بومودورو <span className="font-mono-spec text-[#F5F2EA]">7-Segment</span> حقيقي يحافظ على إيقاع يومك.
+                عرض دائم لموعد الصلاة القادمة وساعة أذان رقمية دقيقة بجانب مؤقت بومودورو{' '}
+                <span className="font-mono-spec text-[#F5F2EA]">7-Segment</span> حقيقي يحافظ على إيقاع يومك.
               </p>
             </article>
 
-            {/* Bento Card 4 */}
-            <article className="bento-card glass-panel rounded-3xl p-7 md:col-span-2">
-              <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-2xl border border-[#14B8A6]/40 bg-[#14B8A6]/12 text-[#5EEAD4]">
+            <article className="bento-card glass-panel w-[84vw] max-w-sm shrink-0 snap-center rounded-3xl p-6 md:col-span-2 md:w-auto md:max-w-none md:p-7">
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl border border-[#14B8A6]/40 bg-[#14B8A6]/12 text-[#5EEAD4]">
                 <Cable className="h-5 w-5" />
               </div>
-              <h3 className="text-xl font-black text-[#F5F2EA]">كابل USB-C واحد</h3>
+              <h3 className="text-lg font-black text-[#F5F2EA] sm:text-xl">كابل USB-C واحد</h3>
               <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">
                 طاقة وبيانات ومزامنة المهام والوسائط والأيقونات عبر كابل واحد مضفّر مرتب يبقي سطح مكتبك نظيفاً تماماً.
               </p>
             </article>
 
-            {/* Bento Card 5 */}
-            <article className="bento-card glass-panel rounded-3xl p-7 md:col-span-2">
-              <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-2xl border border-white/20 bg-white/8 text-[#F5F2EA]">
+            <article className="bento-card glass-panel w-[84vw] max-w-sm shrink-0 snap-center rounded-3xl p-6 md:col-span-2 md:w-auto md:max-w-none md:p-7">
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl border border-white/20 bg-white/8 text-[#F5F2EA]">
                 <Sparkles className="h-5 w-5" />
               </div>
-              <h3 className="text-xl font-black text-[#F5F2EA]">مثبّت ويندوز الاحترافي</h3>
+              <h3 className="text-lg font-black text-[#F5F2EA] sm:text-xl">مثبّت ويندوز الاحترافي</h3>
               <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">
-                تشغيل تلقائي في الخلفية بجانب الساعة، واجهة تحكم عربية كاملة، ومزامنة أسرع بعشر مرات دون أي إعدادات برمجية معقدة.
+                تشغيل تلقائي في الخلفية بجانب الساعة، واجهة تحكم عربية كاملة، ومزامنة سريعة بدون أي إعدادات برمجية.
               </p>
             </article>
           </div>
@@ -985,18 +1147,17 @@ export function App() {
         {/* ================================================================ */}
         {/* SECTION 4: SCROLL-DRIVEN EXPLODED VIEW + SPECS + BOX CONTENTS    */}
         {/* ================================================================ */}
-        <section id="specs" ref={explodedSectionRef} className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:py-28">
-          <div className="mb-10 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <section id="architecture" ref={explodedSectionRef} className="scroll-section mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
+          <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
               <p className="font-mono-spec mb-2 text-xs font-semibold tracking-[0.22em] text-[#F0C77B]">
                 EXPLODED ARCHITECTURE
               </p>
               <h2 className="text-3xl font-black tracking-tight text-[#F5F2EA] sm:text-4xl lg:text-5xl">
-                تشريح هندسي دقيق في كل طبقة
+                البنية الهندسية والأبعاد 3D
               </h2>
             </div>
 
-            {/* Manual Exploded View Scrub Slider */}
             <div className="glass-pill flex items-center gap-3 rounded-2xl px-4 py-2.5">
               <span className="text-xs font-bold text-[#94A3B8]">تفكيك الطبقات</span>
               <input
@@ -1014,9 +1175,8 @@ export function App() {
           </div>
 
           <div className="grid gap-6 lg:grid-cols-12">
-            {/* Exploded 3D Viewport */}
             <div className="glass-panel relative overflow-hidden rounded-[28px] lg:col-span-7">
-              <div className="h-[400px] w-full sm:h-[470px]">
+              <div className="h-[380px] w-full sm:h-[460px]">
                 <NawahScene
                   enclosure={currentEnclosure}
                   world={worldId}
@@ -1024,7 +1184,7 @@ export function App() {
                   screenMode={screenMode}
                   environmentMode="studio"
                   showPhoneComparison={false}
-                  mood={mood}
+                  mood="happy"
                   xp={xp}
                   level={level}
                   deckApp={deckApp}
@@ -1033,14 +1193,14 @@ export function App() {
                   tasks={tasks}
                   media={media}
                   pomo={pomo}
-                  ledColor={ledColor}
+                  ledColor={currentWorld.ledHex}
                   explodedAmount={effectiveExplode}
                   activeLayerId={activeLayerId}
                   showLayerCallouts={true}
                   pokeTrigger={0}
                   feedTimestamp={0}
                   bubbleText={null}
-                  onPoke={() => {}}
+                  onScreenTap={() => {}}
                   onSelectLayer={(id) => {
                     setActiveLayerId(id);
                     piezo.playTick();
@@ -1059,8 +1219,7 @@ export function App() {
               )}
             </div>
 
-            {/* Interactive Layer Cards */}
-            <div className="flex flex-col gap-3 lg:col-span-5">
+            <div className="flex flex-col gap-2.5 lg:col-span-5">
               {EXPLODED_LAYERS.map((layer, index) => {
                 const active = activeLayerId === layer.id;
                 return (
@@ -1072,10 +1231,8 @@ export function App() {
                       if (effectiveExplode < 0.5) setManualExplode(0.9);
                       piezo.playTick();
                     }}
-                    className={`glass-panel rounded-2xl p-4 text-right transition ${
-                      active
-                        ? 'border-[#F0C77B]/65 bg-[#D6A24C]/12'
-                        : 'hover:border-white/20'
+                    className={`glass-panel rounded-2xl p-3.5 text-right transition sm:p-4 ${
+                      active ? 'border-[#F0C77B]/65 bg-[#D6A24C]/12' : 'hover:border-white/20'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -1083,60 +1240,59 @@ export function App() {
                         <span className="font-mono-spec flex h-6 w-6 items-center justify-center rounded-md border border-[#D6A24C]/40 bg-[#D6A24C]/12 text-[11px] font-bold text-[#F0C77B]">
                           0{index + 1}
                         </span>
-                        <span className="text-sm font-extrabold text-[#F5F2EA] sm:text-base">{layer.nameAr}</span>
+                        <span className="text-sm font-extrabold text-[#F5F2EA]">{layer.nameAr}</span>
                       </div>
                       <span className="font-mono-spec text-[10px] font-semibold text-[#94A3B8]">
                         {layer.spec.split('·')[0].trim()}
                       </span>
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-[#94A3B8]">{layer.descriptionAr}</p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#94A3B8]">{layer.descriptionAr}</p>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Hardware Specs Strip + Box Contents */}
-          <div className="mt-8 grid gap-5 lg:grid-cols-2">
-            <div className="glass-panel rounded-3xl p-6 sm:p-7">
-              <h3 className="mb-5 flex items-center gap-2 text-lg font-black text-[#F5F2EA]">
+          <div className="mt-6 grid gap-5 lg:grid-cols-2">
+            <div className="glass-panel rounded-3xl p-5 sm:p-7">
+              <h3 className="mb-4 flex items-center gap-2 text-base font-black text-[#F5F2EA] sm:text-lg">
                 <Ruler className="h-5 w-5 text-[#F0C77B]" />
                 <span>المواصفات الفيزيائية الدقيقة</span>
               </h3>
-              <dl className="grid grid-cols-2 gap-4 text-sm">
+              <dl className="grid grid-cols-2 gap-3 text-sm">
                 {[
                   { k: 'الأبعاد الكلية', v: '96 × 66 × 38 mm' },
-                  { k: 'زاوية العرض المريحة', v: '15° Ergonomic Tilt' },
-                  { k: 'الشاشة', v: '2.8" Color Touch' },
-                  { k: 'المعالج والاتصال', v: 'ESP32 · USB-C 115200' },
+                  { k: 'زاوية العرض', v: '15° Tilt' },
+                  { k: 'الشاشة', v: '2.8" Touch' },
+                  { k: 'الاتصال', v: 'ESP32 · USB-C' },
                   { k: 'مواد الهيكل', v: 'Matte 3D Printed' },
-                  { k: 'الإطار الأمامي', v: '4-Bar Brass / Alloy' },
+                  { k: 'الإطار الأمامي', v: '4-Bar Alloy' },
                 ].map((spec) => (
-                  <div key={spec.k} className="rounded-xl border border-white/8 bg-white/4 p-3.5">
+                  <div key={spec.k} className="rounded-xl border border-white/8 bg-white/4 p-3">
                     <dt className="text-xs text-[#94A3B8]">{spec.k}</dt>
-                    <dd className="font-mono-spec mt-1 text-sm font-bold text-[#F5F2EA]">{spec.v}</dd>
+                    <dd className="font-mono-spec mt-1 text-xs font-bold text-[#F5F2EA] sm:text-sm">{spec.v}</dd>
                   </div>
                 ))}
               </dl>
             </div>
 
-            <div className="glass-panel rounded-3xl p-6 sm:p-7">
-              <h3 className="mb-5 flex items-center gap-2 text-lg font-black text-[#F5F2EA]">
+            <div className="glass-panel rounded-3xl p-5 sm:p-7">
+              <h3 className="mb-4 flex items-center gap-2 text-base font-black text-[#F5F2EA] sm:text-lg">
                 <Box className="h-5 w-5 text-[#14B8A6]" />
                 <span>محتويات الصندوق الفاخر</span>
               </h3>
-              <ul className="grid gap-3 text-sm sm:grid-cols-2">
+              <ul className="grid gap-2.5 text-sm sm:grid-cols-2">
                 {[
                   'جهاز نواة · رفيقي V1.1 باللون المختار',
                   'قلم لمس جانبي متوازن مع المشبك',
                   'كابل USB-C مضفّر عالي الجودة',
                   'بطاقة الدفعة التأسيسية المرقّمة',
-                  'وصول كامل لتطبيق BuddyDeck على ويندوز',
-                  'علبة إهداء فاخرة مبطّنة بالإسفنج',
+                  'تطبيق BuddyDeck لويندوز',
+                  'علبة إهداء فاخرة مبطّنة',
                 ].map((item) => (
                   <li
                     key={item}
-                    className="flex items-start gap-2.5 rounded-xl border border-white/8 bg-white/4 p-3.5 text-[#E2E8F0]"
+                    className="flex items-start gap-2 rounded-xl border border-white/8 bg-white/4 p-3 text-xs text-[#E2E8F0] sm:text-sm"
                   >
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#14B8A6]" />
                     <span className="leading-snug">{item}</span>
@@ -1148,7 +1304,58 @@ export function App() {
         </section>
 
         {/* ================================================================ */}
-        {/* SECTION 5: FOUNDERS PRE-ORDER & RESERVATION PASS                 */}
+        {/* SECTION 5: HOW IT WORKS (#how-it-works)                          */}
+        {/* ================================================================ */}
+        <section id="how-it-works" className="scroll-section mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-20">
+          <div className="mb-8 text-center">
+            <p className="font-mono-spec mb-2 text-xs font-semibold tracking-[0.22em] text-[#F0C77B]">
+              PLUG &amp; PLAY SETUP
+            </p>
+            <h2 className="text-3xl font-black tracking-tight text-[#F5F2EA] sm:text-4xl">
+              كيف يعمل؟ في 3 خطوات فقط
+            </h2>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-3">
+            {[
+              {
+                step: '01',
+                icon: Cable,
+                title: 'وصّل كابل USB-C',
+                desc: 'ضع نواة · رفيقي على مكتبك ووصله بكابل USB-C واحد مع جهاز الكمبيوتر دون محولات طاقة إضافية.',
+              },
+              {
+                step: '02',
+                icon: Download,
+                title: 'شغّل BuddyDeck',
+                desc: 'ثبّت تطبيق ويندوز الاحترافي ليبدأ التشغيل التلقائي ويضبط مواقيت الصلاة والمهام وأيقونات برامجك.',
+              },
+              {
+                step: '03',
+                icon: Sparkles,
+                title: 'استمتع بـ 4 أوضاع ذكية',
+                desc: 'تنقّل بلمسة واحدة بين الرفيق والبومودورو، ستريم ديك التلقائي، مهام اليوم، والتحكم بالوسائط والصوت.',
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.step} className="glass-panel rounded-3xl p-6">
+                  <div className="mb-4 flex items-center justify-between">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#D6A24C]/40 bg-[#D6A24C]/12 text-[#F0C77B]">
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <span className="font-mono-spec text-2xl font-black text-white/15">{item.step}</span>
+                  </div>
+                  <h3 className="text-lg font-black text-[#F5F2EA]">{item.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">{item.desc}</p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ================================================================ */}
+        {/* SECTION 6: FOUNDERS PRE-ORDER & LIVE EMAIL/WHATSAPP PASS         */}
         {/* ================================================================ */}
         <PreOrderSection
           selectedEnclosure={enclosureId}
@@ -1170,13 +1377,6 @@ export function App() {
           </div>
         </div>
       </footer>
-
-      {/* Floating Mini Rafiqi Mascot (bottom-right waving companion) */}
-      <FloatingMascot
-        world={worldId}
-        mood={mood}
-        onClick={() => handleNavigate('studio')}
-      />
     </div>
   );
 }

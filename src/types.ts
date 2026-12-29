@@ -1,6 +1,6 @@
 export type WorldId = 'arabic' | 'pixel' | 'anime' | 'classic';
 export type PixelPetId = 'fox' | 'cat' | 'puppy' | 'bunny';
-export type ScreenMode = 'buddy' | 'deck' | 'tasks' | 'media';
+export type ScreenMode = 'face' | 'deck' | 'tasks' | 'media';
 export type EnclosureId = 'obsidian' | 'ivory' | 'titanium';
 export type EnvironmentMode = 'desk' | 'studio';
 export type DeckAppId = 'chrome' | 'vscode' | 'premiere';
@@ -74,15 +74,39 @@ export interface ExplodedLayerInfo {
   offsetZ: number;
 }
 
+export interface RealPhotoItem {
+  id: string;
+  src: string;
+  titleAr: string;
+  captionAr: string;
+  tagAr: string;
+}
+
 export interface ReservationRecord {
   name: string;
   contact: string;
   city: string;
   enclosure: EnclosureId;
   world: WorldId;
+  quantity: number;
+  notes: string;
   code: string;
   slotNumber: number;
+  emailSent: boolean;
+  emailMessage: string;
+  whatsappUrl: string;
 }
+
+export const REAL_PHOTOS: RealPhotoItem[] = [
+  {
+    id: 'real-01',
+    src: './images/nawah-real-01.jpg',
+    titleAr: 'شاشة المجلس العربي الحقيقية على لوحة V1.1',
+    captionAr:
+      'لقطة حقيقية غير معدّلة من لوحة ESP32 بشاشة لمس 2.8" تعرض شخصية المجلس العربي بالغترة والعقال، شارة مستوى 30، الساعة 20:35، موعد الفجر 06:07، مؤقت 7-Segment والأزرار الكبسولية الخمسة.',
+    tagAr: 'اختبار فعلي · V1.1',
+  },
+];
 
 export const ENCLOSURES: EnclosurePreset[] = [
   {
@@ -128,49 +152,53 @@ export const WORLDS: WorldPreset[] = [
     id: 'arabic',
     nameAr: 'المجلس العربي',
     tagAr: 'الأصالة والدفء',
-    descriptionAr: 'قوس أندلسي، مشربية، فانوس متأرجح، كوّة الدلّة، ومبخرة بدخان حي مع رفيقك بالغترة والعقال.',
+    descriptionAr:
+      'خلفية تركوازية بنجوم خفيفة، زينة مثلثات، مشربية مقوّسة، فانوس متأرجح، كوّة الدلّة والمبخرة، ورفيقك بالغترة والعقال.',
     ambientHex: '#14B8A6',
     ambientSecondaryHex: '#D6A24C',
-    accentHex: '#F0C77B',
+    accentHex: '#F4C458',
     snackNameAr: 'شاي بالنعناع',
     snackEmoji: '🍵',
     ledHex: '#14B8A6',
   },
   {
-    id: 'pixel',
-    nameAr: 'الغرفة الدافئة 8-bit',
-    tagAr: 'أجواء البكسل الحالمة',
-    descriptionAr: 'مدفأة بلهب متحرك ومكتبة ونافذة متقلبة الطقس مع 4 حيوانات أليفة قابلة للتبديل في كل وقت.',
-    ambientHex: '#F97316',
-    ambientSecondaryHex: '#FBBF24',
-    accentHex: '#FB923C',
-    snackNameAr: 'كوكيز دافئ',
-    snackEmoji: '🍪',
-    ledHex: '#F97316',
+    id: 'classic',
+    nameAr: 'موتشي الكلاسيكي',
+    tagAr: 'لطافة Kawaii دافئة',
+    descriptionAr:
+      'مخلوق موتشي كريمي دافئ بفيونكة وردية، عيون بنفسجية متدرجة بـ 3 طبقات ولمعات بيضاء، وفقاعات تطفو على خلفية خوخية وردية.',
+    ambientHex: '#EC4899',
+    ambientSecondaryHex: '#FFCDDE',
+    accentHex: '#EE6094',
+    snackNameAr: 'كاتو الفراولة',
+    snackEmoji: '🍰',
+    ledHex: '#EE6094',
   },
   {
     id: 'anime',
     nameAr: 'أنمي ساكورا',
     tagAr: 'إلهام طوكيو الهادئ',
-    descriptionAr: 'سماء باستيل بنفسجية وبتلات ساكورا تتساقط بنعومة مع عيون لامعة وحركة شعر تفاعلية.',
-    ambientHex: '#A855F7',
-    ambientSecondaryHex: '#F472B6',
-    accentHex: '#C084FC',
+    descriptionAr:
+      'شعر بنفسجي متدرج بربطتين ورديتين وخصلة آهوج، بدلة مدرسية كحلية، عيون زرقاء فيروزية لامعة وبتلات ساكورا متساقطة.',
+    ambientHex: '#8664E2',
+    ambientSecondaryHex: '#D4DEFF',
+    accentHex: '#A78BFA',
     snackNameAr: 'سوشي',
     snackEmoji: '🍣',
-    ledHex: '#C084FC',
+    ledHex: '#8664E2',
   },
   {
-    id: 'classic',
-    nameAr: 'موتشي الكلاسيكي',
-    tagAr: 'لطافة خالصة',
-    descriptionAr: 'عالم وردي دافئ بفقاعات تطفو وقطة موتشي بفيونكة أنيقة تمنح مكتبك طاقة مبهجة طوال اليوم.',
-    ambientHex: '#EC4899',
-    ambientSecondaryHex: '#FDA4AF',
-    accentHex: '#F472B6',
-    snackNameAr: 'كاتو الفراولة',
-    snackEmoji: '🍰',
-    ledHex: '#F472B6',
+    id: 'pixel',
+    nameAr: 'الغرفة الدافئة 8-bit',
+    tagAr: 'أجواء البكسل الحالمة',
+    descriptionAr:
+      'غرفة بكسل دافئة بمدفأة طوب مشتعلة ومكتبة كتب ونافذة متقلبة الطقس مع 4 حيوانات أليفة كاملة الجسم (ثعلب، قطة، جرو، أرنب).',
+    ambientHex: '#F97316',
+    ambientSecondaryHex: '#FBBF24',
+    accentHex: '#FFB048',
+    snackNameAr: 'كوكيز دافئ',
+    snackEmoji: '🍪',
+    ledHex: '#FFB048',
   },
 ];
 
@@ -181,53 +209,86 @@ export const PIXEL_PETS: { id: PixelPetId; nameAr: string; emoji: string }[] = [
   { id: 'bunny', nameAr: 'أرنب', emoji: '🐰' },
 ];
 
-export const DECK_PROFILES: Record<DeckAppId, { name: string; badge: string; accent: string; buttons: DeckButtonSpec[] }> = {
+export const DECK_PROFILES: Record<
+  DeckAppId,
+  { name: string; badge: string; accent: string; pages: [DeckButtonSpec[], DeckButtonSpec[]] }
+> = {
   chrome: {
     name: 'Chrome',
     badge: 'متصفح الويب',
     accent: '#38BDF8',
-    buttons: [
-      { id: 'c1', label: 'تبويب جديد', sublabel: 'New Tab', color: '#0EA5E9', icon: '+', shortcut: 'Ctrl+T' },
-      { id: 'c2', label: 'إغلاق', sublabel: 'Close', color: '#EF4444', icon: '×', shortcut: 'Ctrl+W' },
-      { id: 'c3', label: 'إعادة فتح', sublabel: 'Reopen', color: '#14B8A6', icon: '↺', shortcut: 'Ctrl+Shift+T' },
-      { id: 'c4', label: 'كتم تبويب', sublabel: 'Mute Tab', color: '#F59E0B', icon: '♪', shortcut: 'Alt+M' },
-      { id: 'c5', label: 'أدوات مطور', sublabel: 'DevTools', color: '#6366F1', icon: '</>', shortcut: 'F12' },
-      { id: 'c6', label: 'تصفح خفي', sublabel: 'Incognito', color: '#64748B', icon: '◉', shortcut: 'Ctrl+Shift+N' },
+    pages: [
+      [
+        { id: 'c1', label: 'تبويب جديد', sublabel: 'New Tab', color: '#0EA5E9', icon: '+', shortcut: 'Ctrl+T' },
+        { id: 'c2', label: 'إغلاق', sublabel: 'Close', color: '#EF4444', icon: '×', shortcut: 'Ctrl+W' },
+        { id: 'c3', label: 'إعادة فتح', sublabel: 'Reopen', color: '#14B8A6', icon: '↺', shortcut: 'Ctrl+Shift+T' },
+        { id: 'c4', label: 'كتم تبويب', sublabel: 'Mute Tab', color: '#F59E0B', icon: '♪', shortcut: 'Alt+M' },
+        { id: 'c5', label: 'أدوات مطور', sublabel: 'DevTools', color: '#6366F1', icon: '</>', shortcut: 'F12' },
+        { id: 'c6', label: 'تصفح خفي', sublabel: 'Incognito', color: '#64748B', icon: '◉', shortcut: 'Ctrl+Shift+N' },
+      ],
+      [
+        { id: 'c7', label: 'تحديث', sublabel: 'Reload', color: '#0EA5E9', icon: '⟳', shortcut: 'Ctrl+R' },
+        { id: 'c8', label: 'مفضلة', sublabel: 'Bookmark', color: '#F59E0B', icon: '★', shortcut: 'Ctrl+D' },
+        { id: 'c9', label: 'التنزيلات', sublabel: 'Downloads', color: '#10B981', icon: '↓', shortcut: 'Ctrl+J' },
+        { id: 'c10', label: 'السجل', sublabel: 'History', color: '#8B5CF6', icon: '◷', shortcut: 'Ctrl+H' },
+        { id: 'c11', label: 'تكبير', sublabel: 'Zoom In', color: '#14B8A6', icon: '⊕', shortcut: 'Ctrl++' },
+        { id: 'c12', label: 'ملء الشاشة', sublabel: 'Fullscreen', color: '#64748B', icon: '⛶', shortcut: 'F11' },
+      ],
     ],
   },
   vscode: {
     name: 'VS Code',
     badge: 'بيئة البرمجة',
     accent: '#22D3EE',
-    buttons: [
-      { id: 'v1', label: 'تشغيل', sublabel: 'Run', color: '#10B981', icon: '▶', shortcut: 'F5' },
-      { id: 'v2', label: 'طرفية', sublabel: 'Terminal', color: '#0EA5E9', icon: '>_', shortcut: 'Ctrl+`' },
-      { id: 'v3', label: 'بحث شامل', sublabel: 'Search', color: '#F59E0B', icon: '⌕', shortcut: 'Ctrl+Shift+F' },
-      { id: 'v4', label: 'تنسيق كود', sublabel: 'Format', color: '#8B5CF6', icon: '{}', shortcut: 'Shift+Alt+F' },
-      { id: 'v5', label: 'لوحة أوامر', sublabel: 'Palette', color: '#14B8A6', icon: '⌘', shortcut: 'Ctrl+Shift+P' },
-      { id: 'v6', label: 'مزامنة Git', sublabel: 'Commit', color: '#F97316', icon: '⎇', shortcut: 'Ctrl+Enter' },
+    pages: [
+      [
+        { id: 'v1', label: 'تشغيل', sublabel: 'Run', color: '#10B981', icon: '▶', shortcut: 'F5' },
+        { id: 'v2', label: 'طرفية', sublabel: 'Terminal', color: '#0EA5E9', icon: '>_', shortcut: 'Ctrl+`' },
+        { id: 'v3', label: 'بحث شامل', sublabel: 'Search', color: '#F59E0B', icon: '⌕', shortcut: 'Ctrl+Shift+F' },
+        { id: 'v4', label: 'تنسيق كود', sublabel: 'Format', color: '#8B5CF6', icon: '{}', shortcut: 'Shift+Alt+F' },
+        { id: 'v5', label: 'لوحة أوامر', sublabel: 'Palette', color: '#14B8A6', icon: '⌘', shortcut: 'Ctrl+Shift+P' },
+        { id: 'v6', label: 'مزامنة Git', sublabel: 'Commit', color: '#F97316', icon: '⎇', shortcut: 'Ctrl+Enter' },
+      ],
+      [
+        { id: 'v7', label: 'فتح ملف', sublabel: 'Quick Open', color: '#22D3EE', icon: '▤', shortcut: 'Ctrl+P' },
+        { id: 'v8', label: 'شريط جانبي', sublabel: 'Sidebar', color: '#64748B', icon: '◧', shortcut: 'Ctrl+B' },
+        { id: 'v9', label: 'تعليق سطر', sublabel: 'Comment', color: '#F59E0B', icon: '//', shortcut: 'Ctrl+/' },
+        { id: 'v10', label: 'تقسيم محرر', sublabel: 'Split', color: '#8B5CF6', icon: '◫', shortcut: 'Ctrl+\\' },
+        { id: 'v11', label: 'إيقاف تصحيح', sublabel: 'Stop', color: '#EF4444', icon: '■', shortcut: 'Shift+F5' },
+        { id: 'v12', label: 'حفظ الكل', sublabel: 'Save All', color: '#10B981', icon: '⤓', shortcut: 'Ctrl+K S' },
+      ],
     ],
   },
   premiere: {
     name: 'Premiere',
     badge: 'المونتاج والإخراج',
     accent: '#A855F7',
-    buttons: [
-      { id: 'p1', label: 'قص مشهد', sublabel: 'Razor', color: '#EC4899', icon: '✂', shortcut: 'C' },
-      { id: 'p2', label: 'تحديد', sublabel: 'Select', color: '#8B5CF6', icon: '↖', shortcut: 'V' },
-      { id: 'p3', label: 'تصدير', sublabel: 'Export', color: '#10B981', icon: '⤒', shortcut: 'Ctrl+M' },
-      { id: 'p4', label: 'علامة', sublabel: 'Marker', color: '#F59E0B', icon: '⚑', shortcut: 'M' },
-      { id: 'p5', label: 'تسريع 2×', sublabel: 'Shuttle', color: '#38BDF8', icon: '»', shortcut: 'L' },
-      { id: 'p6', label: 'تراجع', sublabel: 'Undo', color: '#64748B', icon: '↶', shortcut: 'Ctrl+Z' },
+    pages: [
+      [
+        { id: 'p1', label: 'قص مشهد', sublabel: 'Razor', color: '#EC4899', icon: '✂', shortcut: 'C' },
+        { id: 'p2', label: 'تحديد', sublabel: 'Select', color: '#8B5CF6', icon: '↖', shortcut: 'V' },
+        { id: 'p3', label: 'تصدير', sublabel: 'Export', color: '#10B981', icon: '⤒', shortcut: 'Ctrl+M' },
+        { id: 'p4', label: 'علامة', sublabel: 'Marker', color: '#F59E0B', icon: '⚑', shortcut: 'M' },
+        { id: 'p5', label: 'تسريع 2×', sublabel: 'Shuttle', color: '#38BDF8', icon: '»', shortcut: 'L' },
+        { id: 'p6', label: 'تراجع', sublabel: 'Undo', color: '#64748B', icon: '↶', shortcut: 'Ctrl+Z' },
+      ],
+      [
+        { id: 'p7', label: 'معالجة مقطع', sublabel: 'Render', color: '#10B981', icon: '◆', shortcut: 'Enter' },
+        { id: 'p8', label: 'وصلة صوت', sublabel: 'Mute Track', color: '#EF4444', icon: '♪', shortcut: 'Shift+M' },
+        { id: 'p9', label: 'بداية تايم', sublabel: 'Home', color: '#38BDF8', icon: '|◀', shortcut: 'Home' },
+        { id: 'p10', label: 'تكبير خط', sublabel: 'Timeline+', color: '#8B5CF6', icon: '⊕', shortcut: '=' },
+        { id: 'p11', label: 'ربط صوت', sublabel: 'Link', color: '#F59E0B', icon: '∞', shortcut: 'Ctrl+L' },
+        { id: 'p12', label: 'حفظ مشروع', sublabel: 'Save', color: '#14B8A6', icon: '⤓', shortcut: 'Ctrl+S' },
+      ],
     ],
   },
 };
 
 export const INITIAL_TASKS: TaskItem[] = [
-  { id: 't1', text: 'إنهاء مراجعة تصميم الدفعة V1.1', done: true, tag: 'عتاد' },
+  { id: 't1', text: 'مراجعة تصميم الدفعة الأولى', done: true, tag: 'عتاد' },
   { id: 't2', text: 'جلسة تركيز بومودورو 25 دقيقة', done: false, tag: 'تركيز' },
-  { id: 't3', text: 'مزامنة أيقونات Stream Deck عبر USB', done: false, tag: 'نظام' },
-  { id: 't4', text: 'تحضير طلبات الدفعة التأسيسية (20)', done: false, tag: 'شحن' },
+  { id: 't3', text: 'مزامنة أزرار ستريم ديك عبر USB', done: false, tag: 'نظام' },
+  { id: 't4', text: 'تجهيز شحنات المؤسسين', done: false, tag: 'شحن' },
 ];
 
 export const TRACKS = [
@@ -276,3 +337,5 @@ export const EXPLODED_LAYERS: ExplodedLayerInfo[] = [
 
 export const INITIAL_REMAINING_UNITS = 7;
 export const TOTAL_FOUNDERS_UNITS = 20;
+export const WHATSAPP_NUMBER = '963967298904';
+export const RESERVATION_EMAIL = 'dahdoohsami@gmail.com';

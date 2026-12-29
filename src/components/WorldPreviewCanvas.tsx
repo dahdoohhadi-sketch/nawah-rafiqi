@@ -28,7 +28,7 @@ export const WorldPreviewCanvas: React.FC<WorldPreviewCanvasProps> = ({
       if (now - lastDraw >= 45) {
         lastDraw = now;
         renderNawahScreen(ctx, {
-          screenMode: 'buddy',
+          screenMode: 'face',
           world,
           pixelPet,
           mood: 'happy',
@@ -49,8 +49,8 @@ export const WorldPreviewCanvas: React.FC<WorldPreviewCanvasProps> = ({
             trackIndex: 0,
           },
           pomo: {
-            running: true,
-            secondsLeft: 24 * 60 + 18,
+            running: false,
+            secondsLeft: 25 * 60,
             totalSeconds: 25 * 60,
             phase: 'focus',
           },
