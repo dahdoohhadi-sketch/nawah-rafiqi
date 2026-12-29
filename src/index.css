@@ -1,0 +1,219 @@
+@import "tailwindcss";
+
+:root {
+  --bg-deep: #070A10;
+  --bg-elevated: #0D131F;
+  --glass-bg: rgba(18, 25, 38, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-strong: rgba(255, 255, 255, 0.16);
+  --gold: #D6A24C;
+  --gold-light: #F0C77B;
+  --teal: #14B8A6;
+  --text-primary: #F5F2EA;
+  --text-secondary: #94A3B8;
+  --ambient-color: #14B8A6;
+  --ambient-secondary: #D6A24C;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--bg-deep);
+    color: var(--text-primary);
+    font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    overflow-x: hidden;
+    background:
+      radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--ambient-color) 11%, transparent) 0%, transparent 52%),
+      linear-gradient(180deg, var(--bg-deep) 0%, var(--bg-elevated) 55%, var(--bg-deep) 100%);
+    min-height: 100vh;
+  }
+}
+
+.font-mono-spec {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.glass-panel {
+  background: var(--glass-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 24px 60px -24px rgba(0, 0, 0, 0.78);
+}
+
+.glass-pill {
+  background: rgba(18, 25, 38, 0.68);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.brass-button {
+  background: linear-gradient(135deg, #F0C77B 0%, #D6A24C 52%, #B98332 100%);
+  color: #090C12;
+  font-weight: 800;
+  box-shadow:
+    0 12px 32px -12px rgba(214, 162, 76, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.brass-button:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow:
+    0 16px 38px -12px rgba(240, 199, 123, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.brass-button:active {
+  transform: translateY(0px) scale(0.985);
+}
+
+.ambient-orb {
+  position: fixed;
+  border-radius: 9999px;
+  pointer-events: none;
+  filter: blur(110px);
+  transition: background-color 0.85s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.6s ease;
+  z-index: 0;
+}
+
+/* Custom slim scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #070A10;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(214, 162, 76, 0.45);
+}
+
+@keyframes floatGentle {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(-1.5deg);
+  }
+}
+
+@keyframes waveHand {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(18deg);
+  }
+  40% {
+    transform: rotate(-10deg);
+  }
+  60% {
+    transform: rotate(16deg);
+  }
+  80% {
+    transform: rotate(-6deg);
+  }
+}
+
+@keyframes popUpFade {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.75);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -4px) scale(1.04);
+  }
+  82% {
+    opacity: 1;
+    transform: translate(-50%, -18px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -32px) scale(0.92);
+  }
+}
+
+@keyframes heartRise {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.5);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(var(--tx, 10px), -20px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx2, 24px), -95px) scale(0.65);
+  }
+}
+
+.animate-float-gentle {
+  animation: floatGentle 4.2s ease-in-out infinite;
+}
+
+.animate-wave-hand {
+  transform-origin: 70% 80%;
+  animation: waveHand 2.6s ease-in-out infinite;
+}
+
+.animate-bubble-pop {
+  animation: popUpFade 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-heart-rise {
+  animation: heartRise 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Noise texture sheen overlay */
+.surface-grain {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+/* Metallic reservation pass foil sheen */
+.pass-card-bg {
+  background:
+    linear-gradient(125deg, rgba(240, 199, 123, 0.14) 0%, rgba(18, 25, 38, 0.92) 38%, rgba(20, 184, 166, 0.1) 100%),
+    #0B0F18;
+  border: 1px solid rgba(214, 162, 76, 0.36);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 28px 80px -24px rgba(0, 0, 0, 0.85),
+    0 0 60px -28px rgba(214, 162, 76, 0.45);
+}
+
+/* Guarantee touch controls behave cleanly on the 3D canvas */
+.touch-canvas-container canvas {
+  touch-action: none !important;
+  cursor: grab;
+}
+
+.touch-canvas-container canvas:active {
+  cursor: grabbing;
+}
+
+/* Responsive fine-tuning for narrow viewports */
+@media (max-width: 640px) {
+  .ambient-orb {
+    filter: blur(80px);
+  }
+}
