@@ -1048,18 +1048,14 @@ export function App() {
                 >
                   <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#0A0E17]">
                     <WorldPreviewCanvas world={w.id} pixelPet={pixelPet} />
-                    <span className="absolute right-2.5 top-2.5 rounded-full border border-white/15 bg-[#090D16]/78 px-2.5 py-0.5 text-[10px] font-bold text-[#F5F2EA] backdrop-blur-md">
-                      {w.snackEmoji} {w.snackNameAr}
-                    </span>
                   </div>
 
                   <div className="flex flex-1 flex-col p-4 sm:p-5">
-                    <div className="mb-1 flex items-center justify-between gap-2">
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
                       <h3 className="text-base font-black text-[#F5F2EA] sm:text-lg">{w.nameAr}</h3>
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: w.ambientHex, boxShadow: `0 0 10px ${w.ambientHex}` }}
-                      />
+                      <span className="shrink-0 rounded-full border border-white/12 bg-white/6 px-2 py-0.5 text-[10px] font-bold text-[#E2E8F0]">
+                        {w.snackEmoji} {w.snackNameAr}
+                      </span>
                     </div>
                     <p className="text-xs leading-relaxed text-[#94A3B8]">{w.descriptionAr}</p>
                     <div className="mt-4 flex items-center justify-between border-t border-white/8 pt-3 text-xs font-bold">

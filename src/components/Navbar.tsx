@@ -23,12 +23,12 @@ interface NavbarProps {
 }
 
 const NAV_ITEMS = [
-  { id: 'hero', label: 'الرئيسية واستوديو 3D', icon: Home },
-  { id: 'worlds', label: 'لقطات حقيقية والعوالم الأربع', icon: Globe },
-  { id: 'features', label: 'المميزات والترقيات V1.1', icon: Cpu },
-  { id: 'architecture', label: 'البنية الهندسية والأبعاد 3D', icon: Box },
-  { id: 'how-it-works', label: 'كيف يعمل؟', icon: HelpCircle },
-  { id: 'preorder', label: 'التسجيل المسبق وحجز الدفعة الأولى', icon: ShoppingBag },
+  { id: 'hero', label: 'الرئيسية واستوديو 3D', shortLabel: 'الرئيسية', icon: Home },
+  { id: 'worlds', label: 'لقطات حقيقية والعوالم الأربع', shortLabel: 'اللقطات والعوالم', icon: Globe },
+  { id: 'features', label: 'المميزات والترقيات V1.1', shortLabel: 'المميزات', icon: Cpu },
+  { id: 'architecture', label: 'البنية الهندسية والأبعاد 3D', shortLabel: 'البنية الهندسية', icon: Box },
+  { id: 'how-it-works', label: 'كيف يعمل؟', shortLabel: 'كيف يعمل؟', icon: HelpCircle },
+  { id: 'preorder', label: 'التسجيل المسبق وحجز الدفعة الأولى', shortLabel: 'التسجيل المسبق', icon: ShoppingBag },
 ];
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -147,7 +147,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     active ? 'text-[#F0C77B]' : 'text-[#94A3B8] hover:text-[#F5F2EA]'
                   }`}
                 >
-                  {item.label.split(' ')[0]} {item.id === 'worlds' ? 'والعوالم' : item.id === 'how-it-works' ? 'يعمل؟' : ''}
+                  {item.shortLabel}
                 </button>
               );
             })}
