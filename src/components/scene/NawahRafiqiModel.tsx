@@ -13,7 +13,7 @@ import {
   type TaskItem,
   type WorldId,
 } from '../../types';
-import { renderNawahScreen } from '../../canvas/screenRenderer';
+import { preloadAllScreenImages, renderNawahScreen } from '../../canvas/screenRenderer';
 import { createMatteGrainTexture, createPcbTexture } from './proceduralTextures';
 
 interface NawahRafiqiModelProps {
@@ -91,15 +91,17 @@ export const NawahRafiqiModel: React.FC<NawahRafiqiModelProps> = ({
   const cableRef = useRef<THREE.Mesh>(null);
   const ledMatRef = useRef<THREE.MeshStandardMaterial>(null);
 
-  // Live 640x480 offscreen canvas & texture (30 FPS)
+  // Live 640x480 offscreen canvas & texture backed by real firmware PNGs
   const { screenCanvas, screenTexture } = useMemo(() => {
+    preloadAllScreenImages();
     const canvas = document.createElement('canvas');
     canvas.width = 640;
     canvas.height = 480;
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.minFilter = THREE.LinearFilter;
-    texture.magFilter = THREE.LinearFilter;
+    texture.magFilter = THREE.NearestFilter;
+    texture.generateMipmaps = false;
     texture.anisotropy = 8;
     return { screenCanvas: canvas, screenTexture: texture };
   }, []);
