@@ -481,8 +481,8 @@ export const FAQ_ITEMS: FaqItem[] = [
 ];
 
 export const WHATSAPP_NUMBER = '963967298904';
-// [TODO]: استبدل هذا الرمز بالرمز البديل (random alias) الخاص بك من FormSubmit حتى لا يظهر بريدك في الكود
-export const FORMSUBMIT_ALIAS = '[TODO_FORMSUBMIT_ALIAS]';
+// البريد المعتمد لاستقبال إشعارات FormSubmit (يمكن استبداله لاحقاً برمز بديل random alias إن رغبت)
+export const FORMSUBMIT_ALIAS = 'dahdoohsami@gmail.com';
 export const WHATSAPP_DEFAULT_URL = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
   'مرحباً، لدي استفسار بخصوص جهاز نواة · رفيقي V1.1.',
 )}`;
